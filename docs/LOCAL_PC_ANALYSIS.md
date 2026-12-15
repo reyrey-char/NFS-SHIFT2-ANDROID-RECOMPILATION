@@ -34,7 +34,7 @@ Run the separate signature-only scanner against the extracted installation direc
 python3 scripts/inspect_bff.py "/path/to/Shift 2 installation" --output shift2-bff-report.json
 ```
 
-On Android, the same script can run in a Python environment that supports Python 3.10 or newer. It checks `.bff` files recursively and records only file paths, sizes, and the first four bytes. The known PC signature ` KAP` is labeled as a PC little-endian candidate; `PAK ` is labeled as an Xbox 360 big-endian candidate. A signature match is not full archive validation. No archive index is parsed and no asset is extracted. Keep reports local because paths can disclose private directory names.
+On Android, the same script can run in a Python environment that supports Python 3.10 or newer. It checks `.bff` files recursively and records only file paths, sizes, and the first four bytes. The signature `PAK ` is labeled as a Slightly Mad Studios BFF candidate, based on the public QuickBMS script for Shift 1 and Shift 2. The reversed byte sequence ` KAP` is recorded only as an unattributed candidate. The tool deliberately does not infer platform or endianness from four bytes. A signature match is not full archive validation. No archive index is parsed and no asset is extracted. Keep reports local because paths can disclose private directory names.
 
 ## Limitations
 
