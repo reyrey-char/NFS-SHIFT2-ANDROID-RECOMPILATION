@@ -32,6 +32,7 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 - Gradle root files — reproducible Android application build configuration.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
 - `scripts/inspect_pe.py` — local metadata-only PE executable/import inventory tool.
+- `scripts/inspect_bff.py` — local BFF signature inventory; does not parse or extract archive contents.
 - `src/` — future original project code and compatibility components.
 - `tests/` — synthetic PE parser tests and future tests for project-owned code.
 
