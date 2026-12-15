@@ -93,7 +93,7 @@ This is the first inspected multi-block real entry and confirms that the candida
 
 ### Updated next validation gate
 
-Inspect another multi-block entry from a different BFF archive and at least one stored/uncompressed entry as a control. Then build or integrate a license-compatible native decoder harness, initially passing the complete extracted input including all five zero bytes. Verify exact output length and BFF CRC32 across single-block and multi-block entries before deciding how the suffix and block boundaries must be handled.
+Inspect another multi-block entry from a different BFF archive and at least one stored/uncompressed entry as a control. **The cross-archive multi-block check is now complete** for Alpental SGB and Cobra 427 (details below). The remaining gate is a separate, license-compatible native decoder harness, initially passing the complete extracted input including all five zero bytes. Verify exact output length and BFF CRC32 across both entries before deciding how the suffix and block boundaries must be handled.
 
 
 ## Stateful LZX decoder reference and portable candidate
@@ -117,3 +117,24 @@ The first test should use a memory-backed input adapter that concatenates the ex
 - Do not copy QuickBMS code (GPL-2.0) into the Android project.
 - Do not copy code from a repository whose applicable license has not been established.
 - Keep the first decoder harness separate from the Android runtime. Promote it into the NDK build only after it decodes multiple real entries with exact output lengths and CRC32 values.
+
+
+## Multi-block payload observation: AC Cobra 427 FSB
+
+A second multi-block TYPE=2 entry was extracted from `AC_Cobra_427.bff`: `audio\\cars\\cobra_427.fsb`. The BFF entry declares 1,371,328 uncompressed bytes, 1,010,178 compressed bytes, and CRC32 `6529a98d`.
+
+The user-provided extracted payload was inspected directly (not only through its JSON report). Its SHA-256 is `e95fd81cb3233dd95ea2491200489f1dfdcdc884694a4246e1742c9ef8c76668`. The candidate framing parser found:
+- 42 contiguous blocks: blocks 0–40 use the two-byte `short_32k` header and each declare 32,768 output bytes.
+- Block 41 uses the five-byte `extended_ff` header and declares 27,840 output bytes.
+- The declared output sum is exactly `41 * 32,768 + 27,840 = 1,371,328`, matching the BFF entry size.
+- The final framed payload byte is at offset 1,010,173; the extracted file is 1,010,178 bytes, leaving five trailing zero bytes (`00 00 00 00 00`).
+
+Together with Alpental SGB (33 blocks; 32 full 32 KiB blocks plus a 12,988-byte final block), this is a second real multi-block entry from a different BFF archive. Both have contiguous candidate framing, exact declared output totals, and the same five-zero-byte suffix. This substantially strengthens the framing hypothesis, but neither entry has been decompressed and neither CRC has been verified. The suffix's role remains unproven.
+
+### Updated decoder test gate
+
+The next test should use one persistent decoder state across all framed chunks, initialized with the 17-bit window suggested by the independent RAGE Console Texture Editor reference. Strip only the external chunk headers, concatenate compressed chunk bytes in order, and initially retain all five trailing zero bytes. Test regular LZX and LZX-DELTA explicitly if the chosen decoder supports both; do not infer the codec variant from framing alone. Record consumed input, produced output, decoder errors, and CRC32. Required exact targets:
+- Alpental SGB: 1,061,564 output bytes; CRC32 `cbcbbd42`.
+- AC Cobra 427 FSB: 1,371,328 output bytes; CRC32 `6529a98d`.
+
+A failure on one entry is not sufficient to reject the block framing. Investigate bitstream continuity, per-chunk alignment, reset behavior, LZX variant, Intel E8 transform, and the five-byte suffix independently.

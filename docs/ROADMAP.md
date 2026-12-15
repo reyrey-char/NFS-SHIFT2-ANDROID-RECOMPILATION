@@ -22,7 +22,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add a conservative signature-only BFF inventory tool based on the public Shift-family QuickBMS script; do not infer platform or endianness from the signature alone.
 - [x] Record metadata-only reconnaissance for three user-supplied BFF samples (AUDIOMOVIES, AC_Cobra_427, Alpental).
 - [x] Parse and bounds-check version-3 BFF index/name metadata against AC_Cobra_427 and Alpental; retain metadata-only JSON output.
-- [x] Extract and inspect TYPE=2 payloads from AC Cobra and Alpental, including a 33-block Alpental SGB entry; record exact declared output totals and five trailing zero bytes (decompression and CRC verification remain pending).
+- [x] Extract and inspect TYPE=2 payloads from AC Cobra and Alpental, including 33-block Alpental SGB and 42-block Cobra 427 FSB entries; verify exact declared output totals and five trailing zero bytes directly from both extracted payloads (decompression and CRC verification remain pending).
 - [ ] Validate the parser against the AUDIOMOVIES sample and additional BFF variants; do not commit copyrighted contents.
 - [x] Research a stateful LZX block-decoder reference and identify LGPL-2.1 libmspack as a candidate for an isolated compatibility harness (actual decoding and license integration review remain pending).
 - [ ] Identify game configuration, save-data, and user-data paths.
