@@ -50,6 +50,7 @@ static int memory_read(struct mspack_file *file, void *buffer, int bytes)
         if (memory->block_remaining == 0) {
             size_t header_size;
             size_t compressed_size;
+            uint64_t uncompressed_size = UINT64_C(32768);
 
             if (memory->input_pos >= memory->input_size) return 0;
             if (memory->input[memory->input_pos] == 0xff) {
@@ -89,6 +90,7 @@ static int memory_read(struct mspack_file *file, void *buffer, int bytes)
                 return -1;
             }
             memory->block_remaining = compressed_size;
+            memory->declared_block_output_total += uncompressed_size;
             memory->blocks_read++;
         }
 
