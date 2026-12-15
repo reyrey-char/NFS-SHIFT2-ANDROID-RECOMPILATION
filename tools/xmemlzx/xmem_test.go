@@ -10,20 +10,38 @@ import (
 )
 
 func TestRunAcceptsArgumentsWithOrWithoutExecutable(t *testing.T) {
-	for _, includeExecutable := range []bool{false, true} {
-		args := []string{"-in", "/path/that/does/not/exist", "-out", "unused", "-expected-size", "1"}
-		if includeExecutable {
-			args = append([]string{os.Args[0]}, args...)
-		}
+	tests := []struct {
+		name string
+		argv0 string
+	}{
+		{name: "without executable"},
+		{name: "absolute executable path", argv0: "/data/data/com.termux/files/home/tools/xmemlzx"},
+		{name: "relative executable path", argv0: "./xmemlzx"},
+		{name: "bare executable name", argv0: "xmemlzx"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			args := []string{"-in", "/path/that/does/not/exist", "-out", "unused", "-expected-size", "1"}
+			if test.argv0 != "" {
+				args = append([]string{test.argv0}, args...)
+			}
 
-		var stdout, stderr bytes.Buffer
-		code := run(args, &stdout, &stderr)
-		if code != 1 {
-			t.Fatalf("run(includeExecutable=%t) exit = %d, want 1; stderr=%q", includeExecutable, code, stderr.String())
-		}
-		if !bytes.Contains(stderr.Bytes(), []byte("read input:")) {
-			t.Fatalf("run(includeExecutable=%t) did not reach input read; stderr=%q", includeExecutable, stderr.String())
-		}
+			var stdout, stderr bytes.Buffer
+			code := run(args, &stdout, &stderr)
+			if code != 1 {
+				t.Fatalf("run() exit = %d, want 1; stderr=%q", code, stderr.String())
+			}
+			if !bytes.Contains(stderr.Bytes(), []byte("read input:")) {
+				t.Fatalf("run() did not reach input read; stderr=%q", stderr.String())
+			}
+		})
+	}
+	// A positional argument that is not an executable must not be silently
+	// discarded as argv[0].
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"unexpected", "-in", "/missing", "-out", "unused", "-expected-size", "1"}, &stdout, &stderr)
+	if code != 2 {
+		t.Fatalf("run() with unexpected positional argument exit = %d, want 2; stderr=%q", code, stderr.String())
 	}
 }
 
