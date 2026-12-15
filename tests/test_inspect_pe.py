@@ -54,6 +54,30 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["delay_imports"][0]["symbols"][0]["name"], "FMOD_System")
         self.assertEqual(result["delay_imports"][0]["symbols"][0]["hint"], 7)
 
+    def test_reads_exports_and_relocation_summary(self):
+        data = bytearray(make_pe32_with_import())
+        optional = 0x98
+        # Export directory (index 0) and base relocation directory (index 5).
+        struct.pack_into("<II", data, optional + 96, 0x10A0, 0x80)
+        struct.pack_into("<II", data, optional + 96 + 5 * 8, 0x1120, 10)
+        # IMAGE_EXPORT_DIRECTORY: one function, one named export.
+        struct.pack_into("<IIHHIIIIIII", data, 0x2A0, 0, 0, 0, 0, 0, 1, 1, 1,
+                         0x10D0, 0x10D4, 0x10D8)
+        struct.pack_into("<I", data, 0x2D0, 0x1150)
+        struct.pack_into("<I", data, 0x2D4, 0x10E0)
+        struct.pack_into("<H", data, 0x2D8, 0)
+        data[0x2E0:0x2E9] = b"GameInit\\0"
+        # One relocation block with one HIGHLOW (type 3) entry.
+        struct.pack_into("<IIH", data, 0x320, 0x1000, 10, 0x3010)
+
+        result = parse_pe(bytes(data))
+        self.assertEqual(result["exports"][0]["name"], "GameInit")
+        self.assertEqual(result["exports"][0]["ordinal"], 1)
+        self.assertEqual(result["exports"][0]["rva"], 0x1150)
+        self.assertEqual(result["base_relocations"]["blocks"], 1)
+        self.assertEqual(result["base_relocations"]["entries"], 1)
+        self.assertEqual(result["base_relocations"]["types"], {"3": 1})
+
     def test_reads_pe32_plus_architecture(self):
         data = bytearray(0x300)
         data[0:2] = b"MZ"
