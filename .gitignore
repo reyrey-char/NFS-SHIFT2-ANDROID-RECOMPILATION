@@ -1,0 +1,30 @@
+# Game dumps and copyrighted content — never commit these
+*.iso
+*.xex
+*.xbe
+*.pak
+*.big
+*.dat
+*.bin
+*.rom
+*.key
+*.elf
+*.dll
+*.so
+*.apk
+
+# Local extraction / build outputs
+/game-dump/
+/game-files/
+/extracted/
+/build/
+/dist/
+/out/
+/artifacts/
+/.cache/
+/.gradle/
+/.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
