@@ -40,8 +40,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
-          yes | sdkmanager --licenses >/dev/null || true
           test -f "$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
 
       - name: Configure Android ARM64 build
