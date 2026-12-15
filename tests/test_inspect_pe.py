@@ -94,6 +94,28 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["base_relocations"]["entries"], 1)
         self.assertEqual(result["base_relocations"]["types"], {"3": 1})
 
+    def test_reads_tls_callbacks(self):
+        data = bytearray(make_pe32_with_import())
+        optional = 0x98
+        # IMAGE_DIRECTORY_ENTRY_TLS (index 9), PE32 IMAGE_TLS_DIRECTORY.
+        struct.pack_into("<II", data, optional + 96 + 9 * 8, 0x10A0, 24)
+        # TLS callback table is an array of image-base-relative VAs.
+        struct.pack_into("<IIIIII", data, 0x2A0, 0, 0, 0, 0x4010C0, 0, 0)
+        struct.pack_into("<II", data, 0x2C0, 0x401150, 0)
+
+        result = parse_pe(bytes(data))
+        self.assertTrue(result["tls"]["present"])
+        self.assertEqual(result["tls"]["callbacks_table_rva"], 0x10C0)
+        self.assertEqual(result["tls"]["callbacks"], [0x1150])
+
+    def test_rejects_tls_callback_va_below_image_base(self):
+        data = bytearray(make_pe32_with_import())
+        optional = 0x98
+        struct.pack_into("<II", data, optional + 96 + 9 * 8, 0x10A0, 24)
+        struct.pack_into("<IIIIII", data, 0x2A0, 0, 0, 0, 0x1000, 0, 0)
+        with self.assertRaises(PEFormatError):
+            parse_pe(bytes(data))
+
     def test_reads_pe32_plus_architecture(self):
         data = bytearray(0x300)
         data[0:2] = b"MZ"
