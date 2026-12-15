@@ -12,7 +12,7 @@ Use the **PC release as the primary game-code and asset reference**, then invest
 
 Public technical documentation identifies the Windows executable as **32-bit x86**, the graphics API as **Direct3D 9.0c**, and middleware including **PhysX**, **FMOD 4.32**, and **Bink Video**. These are initial research leads and must be verified against the exact legally obtained PC build before implementation. See [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed).
 
-The PC asset ecosystem is also a practical advantage for offline inspection: game archives use BFF containers, and public format notes distinguish PC little-endian BFF data from Xbox 360 big-endian data. This does not mean the PC executable or engine is easy to port.
+The PC asset ecosystem is also a practical advantage for offline inspection: game archives use BFF containers. A public QuickBMS script supports Shift 1 and Shift 2 BFF archives and identifies the `PAK ` signature with automatic endianness handling; platform-specific byte order still needs verification against the exact PC build. This does not mean the PC executable or engine is easy to port.
 
 ## Planned work
 
