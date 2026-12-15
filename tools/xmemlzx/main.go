@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
+	"path/filepath"
 
 	lzx "github.com/kentalee/go-lzx"
 )
@@ -72,9 +74,12 @@ func parseXMemBlocks(data []byte) ([]xmemBlock, error) {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	// Some launchers may include argv[0] in the argument slice.
-	// Strip it only when it exactly matches this process executable.
-	if len(args) > 0 && args[0] == os.Args[0] {
+	// Accept both conventional flag arguments and argument slices that
+	// accidentally include argv[0]. Executable names are either paths or
+	// the validator's command name; ordinary positional arguments remain
+	// available for the NArg() validation below.
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") &&
+		(strings.ContainsRune(args[0], os.PathSeparator) || filepath.Base(args[0]) == "xmemlzx") {
 		args = args[1:]
 	}
 	flags := flag.NewFlagSet("xmemlzx", flag.ContinueOnError)
