@@ -307,3 +307,36 @@ The existing CAB experiment used window bits 17, but a CAB wrapper is still only
 
 This is a diagnostic experiment only. The libmspack internal `lzxd_*` API is not a public API and has LGPL obligations; do not vendor it or integrate it into Android without a compliant dependency decision. No third-party source code was copied.
 
+## Isolated direct-stream LZX harness (diagnostic only)
+
+Added project-owned glue:
+- `scripts/xmem_lzx_harness.c` calls libmspack's internal `lzxd_init()`, `lzxd_decompress()`, and `lzxd_free()` API.
+- `scripts/build_xmem_lzx_harness.sh` compiles the glue against a separate libmspack source checkout supplied through `LIBMSPACK_SRC`.
+- No libmspack source, binary, or proprietary game payload is stored in this repository. The internal `lzxd_*` API remains an implementation detail, not a stable public API. libmspack is LGPL-2.1; review its license and distribution requirements before redistributing any linked/combined executable.
+
+Build on Termux or Linux (requires a C compiler and Git):
+```sh
+git clone https://github.com/kyz/libmspack.git "$HOME/libmspack"
+export LIBMSPACK_SRC="$HOME/libmspack"
+bash scripts/build_xmem_lzx_harness.sh
+```
+
+The harness accepts the prepared concatenated stream produced by `prepare_xmem_lzx_stream.py`. Example:
+```sh
+build/xmem_lzx_harness \
+  --input "$HOME/storage/downloads/NFSSHIFT2U/alpental-sgb.lzx" \
+  --output "$HOME/storage/downloads/NFSSHIFT2U/alpental-regular.bin" \
+  --expected-size 1061564 \
+  --window-bits 17 --reset-interval 0 --input-buffer 262144 \
+  --mode regular
+```
+
+Run controlled variants without overwriting previous outputs:
+- `--mode regular` versus `--mode delta` (separate format hypothesis).
+- `--extra-zero-padding 0` versus `--extra-zero-padding 16` (API/input-padding hypothesis).
+- Keep window 17, reset interval 0, input buffer 262144, source bytes, and expected size fixed for each comparison.
+
+The harness reports decoder return code, actual/expected output length, output CRC32, input bytes read/supplied, Intel header/filesize, whether the E8 symbol was seen, and whether Intel transform conditions were eligible. The current harness observes E8 state; it does not disable or patch the E8 transform. A successful decoder return is not sufficient: require exact output size and BFF CRC32 (`cbcbbd42` for Alpental SGB; `6529a98d` for Cobra 427 FSB).
+
+The harness has not yet been run against the user's private samples. It is not part of Android runtime and does not establish XMem compatibility until both sample CRC gates pass.
+
