@@ -50,3 +50,20 @@ Tests use a synthetic archive fixture and cover valid metadata, index-size misma
 - Decode MEB/BMT and track-specific asset formats only after the archive layer is stable.
 
 Compression type 2 is identified as XMem by the QuickBMS script. This parser records compression types but does not decompress payloads or verify CRCs.
+
+
+## Full payload layout observations
+
+A second direct pass over every entry in both supplied samples found:
+
+| Check | AC_Cobra_427 | Alpental |
+|---|---:|---:|
+| Entries inspected | 131 | 1,023 |
+| Payload ranges overlapping | 0 | 0 |
+| Payload offsets 16-byte aligned | 131/131 | 1,023/1,023 |
+| Highest payload end | 5,630,062 | 5,184,378 |
+| File size | 5,630,062 | 5,184,378 |
+
+Thus, in these two samples, every payload range is bounded, non-overlapping, 16-byte aligned, and the final payload ends exactly at EOF. These are observed properties, not yet universal format requirements; the parser reports metadata and does not reject future variants solely for violating alignment or overlap assumptions.
+
+See [XMem decompression research](XMEM_DECOMPRESSION_RESEARCH.md) for the TYPE=2 decoding path and its platform/licensing constraints.
