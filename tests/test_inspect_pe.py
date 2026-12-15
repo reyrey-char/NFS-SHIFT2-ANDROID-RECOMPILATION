@@ -66,7 +66,7 @@ class ParsePETests(unittest.TestCase):
         struct.pack_into("<I", data, 0x2D0, 0x1150)
         struct.pack_into("<I", data, 0x2D4, 0x10E0)
         struct.pack_into("<H", data, 0x2D8, 0)
-        data[0x2E0:0x2E9] = b"GameInit\\0"
+        data[0x2E0:0x2E9] = b"GameInit\0"
         # One relocation block with one HIGHLOW (type 3) entry.
         struct.pack_into("<IIH", data, 0x320, 0x1000, 10, 0x3010)
 
