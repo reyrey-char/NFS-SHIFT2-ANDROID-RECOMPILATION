@@ -1,6 +1,6 @@
 # XMem decompression research for Shift 2 BFF
 
-**Status:** source-path analysis only. No XMem payload has been decoded yet.
+**Status:** source-path analysis plus private-sample diagnostic runs. No decoder has yet passed the BFF CRC acceptance gate.
 
 ## What the Shift-family extraction script does
 
