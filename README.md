@@ -1,21 +1,27 @@
-# NFS SHIFT 2 Xbox 360 → Android (ARM64)
+# NFS SHIFT 2 PC → Android (ARM64)
 
-An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (Xbox 360)**.
+An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (PC)**.
 
-> **Status: research scaffold + CI-verified Android ARM64 diagnostic builds; real-device Vulkan behavior is not yet verified.** This repository does not yet contain the game executable, game assets, a PowerPC recompiler pipeline, an Xbox 360 compatibility runtime, or a game renderer. No playable build is claimed.
+> **Status: research scaffold + CI-verified Android ARM64 diagnostic builds; real-device Vulkan behavior is not yet verified.** The PC game executable and assets have not yet been analyzed in this project. There is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
 
 ## Goal
 
-Research whether the Xbox 360 version can be brought to Android ARM64 through static recompilation and compatibility-layer work, rather than running the game inside an Xbox 360 emulator.
+Use the **PC release as the primary game-code and asset reference**, then investigate a native Android ARM64 implementation. The target is not simply to run the Windows game in a Windows emulator. The project will evaluate whether the PC executable can be translated/recompiled or whether selected engine systems must be replaced with Android-native implementations.
+
+## Current PC-version facts
+
+Public technical documentation identifies the Windows executable as **32-bit x86**, the graphics API as **Direct3D 9.0c**, and middleware including **PhysX**, **FMOD 4.32**, and **Bink Video**. These are initial research leads and must be verified against the exact legally obtained PC build before implementation. See [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed).
+
+The PC asset ecosystem is also a practical advantage for offline inspection: game archives use BFF containers, and public format notes distinguish PC little-endian BFF data from Xbox 360 big-endian data. This does not mean the PC executable or engine is easy to port.
 
 ## Planned work
 
-1. Document and inspect legally obtained Xbox 360 game files locally. Do not commit ISO files, copyrighted game assets, keys, or firmware to this repository.
-2. Identify the executable format, CPU code, imports, and required system libraries.
-3. Evaluate a PowerPC-to-C/C++ recompilation workflow and its limitations.
-4. Design the Xbox 360 API/runtime compatibility layer required by the title.
-5. Investigate graphics translation to a suitable Android graphics API (likely Vulkan), plus audio, input, storage, and threading.
-6. Build and test native Android ARM64 components.
+1. Obtain a lawful PC copy and keep the installer/game files outside Git.
+2. Inventory the exact edition/build, executable architecture, PE imports, DLL dependencies, BFF archives, and data formats.
+3. Evaluate x86-to-ARM64 static translation/recompilation options and determine which engine/runtime dependencies can be replaced.
+4. Inventory Windows APIs and middleware actually used by the game: Direct3D 9, PhysX, FMOD, Bink, input, filesystem, threading, and timing.
+5. Design an Android-native runtime and graphics path, investigating Direct3D 9-to-Vulkan translation versus a renderer replacement.
+6. Build and test Android ARM64 components independently before attempting game integration.
 7. Package only when the required implementation exists.
 
 ## Repository layout
@@ -45,11 +51,11 @@ Scaffold checks, APK builds, and standalone NDK builds use separate concurrency 
 
 ## Legal / distribution boundary
 
-Use game data dumped from a copy you are legally entitled to use, subject to local law. This repository is for original tooling, documentation, and compatibility code; do not upload or redistribute the commercial game ISO, executable, assets, console keys, or firmware.
+Use game data from a copy you are legally entitled to use, subject to local law. This repository is for original tooling, documentation, and compatibility code; do not upload or redistribute the commercial game installer, executable, assets, activation material, or copyrighted data.
 
 ## Current limitations
 
-The scaffold workflow validates repository documents. The Android NDK workflow attempts a minimal ARM64 shared-library compile/link check. Neither workflow is a game recompilation or Android APK build. A real game build requires the executable format, toolchain, runtime architecture, and source layout to be established.
+The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. None of these workflows analyzes or recompiles the PC game. The exact PC build, PE imports, middleware dependencies, CPU translation strategy, and renderer path remain unknown until the game files are inspected locally.
 
 ## Research documents
 
