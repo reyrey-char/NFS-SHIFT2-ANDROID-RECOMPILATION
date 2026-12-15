@@ -21,9 +21,10 @@ on:
       - ".github/workflows/android-app.yml"
   workflow_dispatch:
 
+# Keep the latest APK build; don't let unrelated workflows block it.
 concurrency:
-  group: nfs-shift2-xbox360-android
-  queue: max
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
