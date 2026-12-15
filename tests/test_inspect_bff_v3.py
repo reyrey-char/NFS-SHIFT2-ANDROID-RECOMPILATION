@@ -20,7 +20,7 @@ def fixture(name="cars/test.dds", compression=2):
     struct.pack_into("<I", data, 0x144, 8)
     data[0x150] = compression
     struct.pack_into("<I", data, 0x152, 0x12345678)
-    data[0x156:0x15A] = b"dds\\0"
+    data[0x156:0x15A] = bytes((0x64, 0x64, 0x73, 0))
     struct.pack_into("<Q", data, names_base, names_base + 0x10)
     data[names_base + 0x10] = len(encoded)
     data[names_base + 0x11:names_base + 0x11 + len(encoded)] = encoded
