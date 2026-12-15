@@ -211,6 +211,10 @@ int main(int argc, char **argv)
         const char *value;
         uint64_t *target = NULL;
 
+        if (!strcmp(option, "--help") || !strcmp(option, "-h")) {
+            usage(argv[0]);
+            return 0;
+        }
         if (!strcmp(option, "--input") || !strcmp(option, "--output") ||
             !strcmp(option, "--expected-size") || !strcmp(option, "--window-bits") ||
             !strcmp(option, "--reset-interval") || !strcmp(option, "--input-buffer") ||
