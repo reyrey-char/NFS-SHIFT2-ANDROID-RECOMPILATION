@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <jni.h>
 
 #if !defined(__ANDROID__)
 #error "This proof-of-concept must be compiled with the Android NDK."
@@ -18,4 +19,9 @@ const char* nfs2_android_probe_target() {
 #else
     return "Android target (unexpected ABI)";
 #endif
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_nfs2_probe_MainActivity_nativeTarget(JNIEnv* env, jclass) {
+    return env->NewStringUTF(nfs2_android_probe_target());
 }
