@@ -2,7 +2,7 @@
 
 An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (Xbox 360)**.
 
-> **Status: preparation / research scaffold plus an unverified Android NDK probe.** This repository does not yet contain the game executable, game assets, a PowerPC recompiler pipeline, an Xbox 360 compatibility runtime, or an Android renderer. No playable build is claimed.
+> **Status: research scaffold + CI-verified Android ARM64 diagnostic builds; real-device Vulkan behavior is not yet verified.** This repository does not yet contain the game executable, game assets, a PowerPC recompiler pipeline, an Xbox 360 compatibility runtime, or a game renderer. No playable build is claimed.
 
 ## Goal
 
@@ -29,18 +29,19 @@ Research whether the Xbox 360 version can be brought to Android ARM64 through st
 - `src/` — future original project code and compatibility components.
 - `tests/` — future tests for project-owned code.
 
-## Android NDK probe
+## Android ARM64 diagnostic builds
 
-The workflow `.github/workflows/android-ndk-probe.yml` compiles a tiny C++ shared library for Android `arm64-v8a`. The separate `.github/workflows/android-app.yml` builds a diagnostic APK containing that library and a Java activity. The app reports the native target and whether Android advertises a Vulkan hardware feature. It does not create a Vulkan instance/surface, render graphics, build ReXGlue, or recompile the game. CI results remain pending until GitHub Actions completes. Its CI result has not yet been confirmed.
+- The standalone NDK workflow uses Android NDK r27c and CMake to compile and link `libnfs2_android_probe.so` for `arm64-v8a`, then verifies the output is ELF64/AArch64.
+- The Android APK workflow packages the native library into a diagnostic APK and checks the APK's package and ARM64 native library.
+- The native probe queries the Android Vulkan loader version, creates a minimal Vulkan instance, enumerates physical devices, reports GPU vendor/device/API/driver information, and checks for a graphics queue family.
+- The Java activity displays the native Vulkan report. It does not create an Android surface or swapchain and does not render a frame.
+- Latest confirmed NDK run: [workflow run 49551281693](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/49551281693) — success; artifact: `android-arm64-ndk-probe`.
+- Confirmed APK build: [workflow run 49550704717](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/49550704717) — success; artifact: `nfs2-android-arm64-probe-apk`.
+- The APK and native library still need to be installed/run on a physical Android device. CI compilation alone does not verify the device's Vulkan driver or presentation path.
 
-## CI queue
+## CI workflow isolation
 
-Both workflows use one repository-wide concurrency group with `queue: max`:
-- at most one run in the group executes at a time;
-- up to 100 runs may wait;
-- extra runs are canceled when the queue is full.
-
-GitHub documents FIFO processing based on when a run starts waiting, while noting that actual start timing can vary, so strict dispatch-order FIFO is not guaranteed. See [GitHub Actions concurrency documentation](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+Scaffold checks, APK builds, and standalone NDK builds use separate concurrency groups so a documentation check cannot cancel a native build and vice versa. The workflows download a GitHub API source tarball instead of using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed on the SHA-1/SHA-256 mismatch.
 
 ## Legal / distribution boundary
 
@@ -57,3 +58,4 @@ The scaffold workflow validates repository documents. The Android NDK workflow a
 - [Project roadmap](docs/ROADMAP.md)
 - [Android platform feasibility and porting gaps](docs/ANDROID_PORTING_GAPS.md)
 - [Android application shell](docs/ANDROID_APP_SHELL.md)
+- [Android Vulkan architecture and GFX milestones](docs/ANDROID_VULKAN_ARCHITECTURE_PLAN.md)
