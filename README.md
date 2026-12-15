@@ -20,8 +20,10 @@ Research whether the Xbox 360 version can be brought to Android ARM64 through st
 
 ## Repository layout
 
-- `.github/workflows/` — scaffold checks and Android NDK probe CI.
-- `android/native/` — minimal CMake native compile/link probe.
+- `.github/workflows/` — scaffold checks, Android NDK probe, and Android APK build CI.
+- `android/native/` — minimal CMake native compile/link probe and JNI bridge.
+- `app/` — Java Android diagnostic shell, restricted to ARM64.
+- Gradle root files — reproducible Android application build configuration.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
 - `scripts/` — future reproducible inspection and build helpers.
 - `src/` — future original project code and compatibility components.
@@ -29,7 +31,7 @@ Research whether the Xbox 360 version can be brought to Android ARM64 through st
 
 ## Android NDK probe
 
-The workflow `.github/workflows/android-ndk-probe.yml` is configured to compile a tiny C++ shared library for Android `arm64-v8a` using Android NDK r27c. It is only a compiler/linker smoke test: it does not produce an APK, run on a phone, test Vulkan, build ReXGlue, or recompile the game. Its CI result has not yet been confirmed.
+The workflow `.github/workflows/android-ndk-probe.yml` compiles a tiny C++ shared library for Android `arm64-v8a`. The separate `.github/workflows/android-app.yml` builds a diagnostic APK containing that library and a Java activity. The app reports the native target and whether Android advertises a Vulkan hardware feature. It does not create a Vulkan instance/surface, render graphics, build ReXGlue, or recompile the game. CI results remain pending until GitHub Actions completes. Its CI result has not yet been confirmed.
 
 ## CI queue
 
@@ -54,3 +56,4 @@ The scaffold workflow validates repository documents. The Android NDK workflow a
 - [Game input and local analysis checklist](docs/INPUT_CHECKLIST.md)
 - [Project roadmap](docs/ROADMAP.md)
 - [Android platform feasibility and porting gaps](docs/ANDROID_PORTING_GAPS.md)
+- [Android application shell](docs/ANDROID_APP_SHELL.md)
