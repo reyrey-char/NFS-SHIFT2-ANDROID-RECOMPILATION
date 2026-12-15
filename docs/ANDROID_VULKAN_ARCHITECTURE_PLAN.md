@@ -1,97 +1,99 @@
-# Android Vulkan Architecture Plan for NFS Shift 2
+# Android Vulkan Architecture Plan for NFS Shift 2 PC
 
 ## Purpose
 
-This document defines a conservative Android Vulkan path for the NFS Shift 2 Xbox 360 recompilation project. It is based on Android platform interfaces and project-owned diagnostic code; no third-party game APK libraries are runtime dependencies.
+This document defines the Android graphics investigation for the **PC release** of NFS Shift 2. Public technical documentation identifies Direct3D 9.0c as the PC graphics API; the exact device features and shader behavior must be verified against the actual game build.
 
 ## Three distinct graphics components
 
-1. **Game renderer / graphics backend** — the game's own code that creates resources, pipelines, command buffers, submits work, and presents frames.
-2. **Android Vulkan loader** — the platform-provided `libvulkan.so`. It exposes Vulkan entry points and dispatches calls to the appropriate implementation.
-3. **GPU Vulkan driver** — supplied by the device's GPU vendor and integrated into the Android system image. It performs hardware-specific work.
+1. **Game renderer / graphics backend** — original PC game code issues Direct3D 9 calls and manages resources, shaders, render state, and presentation.
+2. **Android Vulkan loader** — platform-provided `libvulkan.so`, which exposes Vulkan entry points.
+3. **GPU Vulkan driver** — supplied by the Android device's GPU vendor.
 
-Do not confuse a game's Vulkan wrapper or a compatibility library with the actual GPU driver. Do not package or replace Android's system Vulkan loader or vendor driver with a library extracted from GTA V.
+A Vulkan-capable Android device does not automatically support Direct3D 9. A translation layer or a replacement renderer is still required.
 
-## Proposed NFS Android graphics milestones
+## Candidate integration paths
 
-### GFX-0 — Runtime capability probe
+### Path A — D3D9-to-Vulkan translation
 
-Use the Android NDK Vulkan headers and link against the platform Vulkan library. At runtime:
+Investigate whether a translation layer can be built for Android/Bionic and support the exact Direct3D 9 behavior used by Shift 2.
 
-- Check that Vulkan is available; do not rely only on Android package feature flags.
-- Call `vkEnumerateInstanceVersion` where available and choose an API version no higher than the device reports.
-- Enumerate instance extensions and layers.
-- Create a minimal Vulkan instance.
-- Enumerate physical devices; if none are returned, report Vulkan unavailable.
-- Query `VkPhysicalDeviceProperties`, `VkPhysicalDeviceFeatures`, memory heaps/types, queue families, and device extensions.
-- Log vendor ID, device ID, driver version, API version, and device name.
-- Never assume an Adreno GPU; support device discovery generically.
+Questions to answer:
+- Does it support the game's shader model 3.0 bytecode and required D3D9 state?
+- Can its dependencies be compiled for Android NDK/ARM64?
+- Does it assume a desktop window system, Win32 APIs, or filesystem/process behavior?
+- Can it create and manage an Android Vulkan surface and swapchain?
+- Is its license compatible with the project?
 
-Current implementation: the native probe queries the loader API version, creates a Vulkan instance, enumerates physical devices, reports device/vendor/API/driver information, and checks for a graphics queue family. CI build validation and a real-device runtime check are separate gates.
+No D3D9 translation layer has been selected or integrated.
 
-Remaining GFX-0 work: enumerate instance/device extensions, query relevant features, memory properties and limits, detect a present-capable queue, and test the report on physical Android devices.
+### Path B — native Vulkan renderer replacement
 
-Acceptance: CI builds the ARM64 native library, and a real Android device produces a readable capability report without crashing.
+Reverse engineer the engine's rendering boundary and implement an Android Vulkan backend. This requires identifying:
+- vertex/index buffers, textures, formats, and resource lifetime;
+- render states, render targets, depth/stencil, and resolve behavior;
+- shader model 3.0 semantics and shader conversion;
+- scene submission, synchronization, and presentation;
+- post-processing, shadows, reflections, cockpit rendering, and UI.
 
-### GFX-1 — Android window and presentation
+This may provide better control over mobile integration but is a substantial engine-reimplementation effort.
 
-After GFX-0 succeeds:
+## GFX-0 — Runtime capability probe
+
+The current native probe:
+- queries the Vulkan loader API version;
+- creates a minimal Vulkan instance;
+- enumerates physical devices;
+- reports GPU vendor/device/API/driver information;
+- checks for a graphics queue family.
+
+It does not enumerate all extensions/features, create an Android surface/swapchain, or render a frame.
+
+Acceptance: CI builds the ARM64 native library, and a physical Android device produces a readable capability report.
+
+## GFX-1 — Android window and presentation
 
 - Obtain an `ANativeWindow` from a valid Android surface.
-- Enable `VK_KHR_surface` and `VK_KHR_android_surface` as appropriate.
-- Create `VkSurfaceKHR`, query surface capabilities/formats/present modes, and verify a graphics+present queue path.
-- Create and recreate a swapchain correctly across surface size/lifecycle changes.
-- Implement acquire, submit, synchronization, and present with explicit error handling.
+- Enable `VK_KHR_surface` and `VK_KHR_android_surface`.
+- Create `VkSurfaceKHR`, query capabilities/formats/present modes, and verify a present-capable queue.
+- Create/recreate a swapchain across surface and lifecycle changes.
+- Acquire, submit, synchronize, and present a clear-color test frame.
 
-Acceptance: a minimal clear-color frame is presented on a physical device. This is a platform test, not a port of the game's renderer.
+Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer.
 
-### GFX-2 — Frame pacing and profiling
+## GFX-2 — Frame pacing and profiling
 
-- Measure CPU frame time, GPU frame time where available, present timing, memory use, and thermal behavior.
+- Measure CPU/GPU frame time, present timing, memory use, and thermal behavior.
 - Use Android Frame Pacing / Swappy where appropriate.
-- Test pre-rotation and swapchain configuration instead of assuming one setting is fastest.
-- Compare frame-time distributions, not just average FPS.
+- Compare frame-time distributions, not only average FPS.
 - Keep a device/driver compatibility matrix.
 
-Acceptance: repeatable baseline measurements exist for target devices before optimization claims are made.
+## GFX-3 — Shift 2 PC renderer integration
 
-### GFX-3 — Game renderer integration
-
-Only after the Xbox 360 executable has been legally obtained and analyzed:
-
-- Identify the original graphics API and renderer assumptions from the XEX/recompiled code.
-- Determine whether the original renderer can be translated, replaced, or adapted.
-- Map render state, shaders, textures, buffers, render targets, synchronization, and presentation into an Android backend.
-- Convert/translate shader programs only after the original shader format and semantics are understood.
-- Validate visual correctness scene by scene.
-
-A working Vulkan probe or clear-color test does not mean the Xbox 360 game renderer has been ported.
-
-## Shader compatibility strategy
-
-- Query device features, limits, formats, and extensions before selecting shader paths.
-- Compile or translate shaders to SPIR-V using a documented toolchain once the original shader source/bytecode and semantics are known.
-- Validate SPIR-V and test shader variants on actual target drivers.
-- Provide feature-based fallbacks; do not blindly lower a SPIR-V version or remove capabilities based only on strings found in another APK.
-- Cache compiled pipelines/shaders carefully and invalidate caches when driver/device compatibility keys change.
+Only after the PC executable and renderer behavior have been inspected:
+- map the actual D3D9 calls and resource usage;
+- choose D3D9 translation or renderer replacement based on evidence;
+- validate shader model 3.0 conversion and visual correctness;
+- test assets, post-processing, and presentation scene by scene.
 
 ## Performance rules
 
-- Vulkan does not automatically guarantee higher FPS. It can reduce driver CPU overhead, but a renderer can still be GPU-bound, memory-bound, synchronization-bound, or limited by shader complexity.
-- Avoid software Vulkan implementations for performance-critical gameplay; detect and report CPU Vulkan devices.
+- Vulkan does not automatically guarantee higher FPS.
+- Avoid software Vulkan implementations for performance-critical gameplay.
 - Do not force unsupported extensions or undocumented driver settings.
-- Optimize only against repeatable measurements on the target Android hardware.
+- Optimize only against repeatable measurements on physical Android hardware.
 
-## Current project constraints
+## Current constraints
 
-- The project currently has an Android diagnostic shell, not a completed Vulkan renderer.
-- The current probe performs Vulkan loader, instance, physical-device, and graphics-queue discovery; it does not yet enumerate extensions, memory properties, feature sets, or presentation support.
-- No NFS Shift 2 Xbox 360 ISO/XEX is available in the project yet. Therefore game-specific renderer integration cannot responsibly begin.
+- The project currently has an Android diagnostic shell, not a completed renderer.
+- The PC game's D3D9 behavior has not yet been inspected from its executable.
+- No physical-device Vulkan surface/presentation test has been completed.
+- No game executable or assets are stored in this repository.
 
 ## References
 
-- Android Vulkan implementation architecture: https://source.android.com/docs/core/graphics/implement-vulkan
+- PC technical notes: https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed
+- Android Vulkan implementation: https://source.android.com/docs/core/graphics/implement-vulkan
 - Android Vulkan overview: https://developer.android.com/games/develop/vulkan/overview
-- Native engine Vulkan support: https://developer.android.com/games/develop/vulkan/native-engine-support
 - Android Vulkan extensions: https://developer.android.com/ndk/guides/graphics/extensions
 - Android Vulkan design notes: https://developer.android.com/ndk/guides/graphics/design-notes
