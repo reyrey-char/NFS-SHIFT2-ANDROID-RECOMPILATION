@@ -62,6 +62,8 @@ jobs:
           test -s tests/test_xmem_blocks.py
           test -s scripts/prepare_xmem_lzx_stream.py
           test -s tests/test_prepare_xmem_lzx_stream.py
+          test -s scripts/wrap_xmem_as_cab.py
+          test -s tests/test_wrap_xmem_as_cab.py
           test -s tests/test_extract_bff_entry.py
           test -s tests/test_inspect_bff_v3.py
           test -s .github/workflows/android-app.yml
@@ -88,4 +90,5 @@ jobs:
           python3 scripts/inspect_bff_v3.py --help >/dev/null
           python3 scripts/extract_bff_entry.py --help >/dev/null
           python3 scripts/inspect_xmem_blocks.py --help >/dev/null
-          python3 scripts/prepare_xmem_lzx_stream.py --help >/dev/null\n          python3 scripts/prepare_xmem_lzx_stream.py --help >/dev/null
+          python3 scripts/prepare_xmem_lzx_stream.py --help >/dev/null
+          python3 scripts/wrap_xmem_as_cab.py --help >/dev/null
