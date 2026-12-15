@@ -69,7 +69,7 @@ def main() -> int:
         destination.write_bytes(stream)
         if report_path is not None:
             report_path.parent.mkdir(parents=True, exist_ok=True)
-            report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+            report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, XMemBlockError) as exc:
         parser.error(str(exc))
 
