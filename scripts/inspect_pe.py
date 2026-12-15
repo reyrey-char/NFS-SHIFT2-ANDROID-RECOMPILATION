@@ -172,6 +172,62 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             else:
                 raise PEFormatError("delay-import descriptor limit exceeded")
 
+
+    exports: list[dict[str, Any]] = []
+    if len(directories) > 0:
+        export_rva, export_size = directories[0]
+        if export_rva and export_size:
+            export_offset = rva_to_offset(export_rva)
+            (_characteristics, _export_time, _major, _minor, _dll_name,
+             ordinal_base, function_count, name_count, functions_rva,
+             names_rva, ordinals_rva) = r.unpack("<IIHHIIIIIII", export_offset)
+            if function_count > MAX_IMPORTS or name_count > MAX_IMPORTS:
+                raise PEFormatError("export table limit exceeded")
+            function_table = rva_to_offset(functions_rva) if function_count else 0
+            name_table = rva_to_offset(names_rva) if name_count else 0
+            ordinal_table = rva_to_offset(ordinals_rva) if name_count else 0
+            names_by_index: dict[int, str] = {}
+            for index in range(name_count):
+                name_rva = r.unpack("<I", name_table + index * 4)[0]
+                ordinal_index = r.unpack("<H", ordinal_table + index * 2)[0]
+                if ordinal_index >= function_count:
+                    raise PEFormatError("export name ordinal index is out of range")
+                names_by_index[ordinal_index] = r.cstring(rva_to_offset(name_rva))
+            for index in range(function_count):
+                function_rva = r.unpack("<I", function_table + index * 4)[0]
+                if function_rva == 0:
+                    continue
+                item: dict[str, Any] = {"ordinal": ordinal_base + index, "rva": function_rva}
+                if index in names_by_index:
+                    item["name"] = names_by_index[index]
+                if export_rva <= function_rva < export_rva + export_size:
+                    item["forwarder"] = r.cstring(rva_to_offset(function_rva))
+                exports.append(item)
+
+    relocation_summary: dict[str, Any] = {"blocks": 0, "entries": 0, "types": {}}
+    if len(directories) > 5:
+        reloc_rva, reloc_size = directories[5]
+        if reloc_rva and reloc_size:
+            cursor = rva_to_offset(reloc_rva)
+            end = cursor + reloc_size
+            if end > len(data):
+                raise PEFormatError("relocation directory extends beyond file")
+            while cursor < end:
+                page_rva, block_size = r.unpack("<II", cursor)
+                if page_rva == 0 and block_size == 0:
+                    break
+                if block_size < 8 or block_size % 2 or cursor + block_size > end:
+                    raise PEFormatError("invalid base-relocation block size")
+                entry_count = (block_size - 8) // 2
+                for index in range(entry_count):
+                    encoded = r.unpack("<H", cursor + 8 + index * 2)[0]
+                    kind = encoded >> 12
+                    key = str(kind)
+                    relocation_summary["types"][key] = relocation_summary["types"].get(key, 0) + 1
+                    relocation_summary["entries"] += 1
+                relocation_summary["blocks"] += 1
+                cursor += block_size
+
     return {
         "format": OPTIONAL_MAGIC[magic],
         "machine": f"0x{machine:04X}",
@@ -183,6 +239,8 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "sections": sections,
         "imports": imports,
         "delay_imports": delay_imports,
+        "exports": exports,
+        "base_relocations": relocation_summary,
     }
 
 
