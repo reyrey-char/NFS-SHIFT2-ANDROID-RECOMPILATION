@@ -105,15 +105,17 @@ A second-party implementation reference was inspected in the RAGE Console Textur
 
 This reference therefore strengthens (but does not prove for Shift 2) the hypothesis that the 32 KiB chunks are sequential pieces of a stateful LZX stream. A decoder harness must preserve one decoder state across all chunks, feed only each chunk's compressed bytes in order, and request the corresponding output length. Do not reset the decoder per chunk unless a known-good reference proves that behavior.
 
-### Portable decoder candidate
+### Portable decoder candidate and public-API constraint
 
-The upstream [libmspack LZX decoder](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/lzxd.c) is a candidate for a native harness. Its source identifies LGPL-2.1 licensing and exposes a stateful `lzxd_init` / `lzxd_decompress` / `lzxd_free` API. It supports regular LZX windows from 32 KiB to 2 MiB and output frames of 32 KiB, which is structurally compatible with the observed 0x8000 chunk size. It is not yet proven compatible with the exact XMem stream variant or its per-chunk wrapper; no project code has been copied or integrated.
+The upstream [libmspack LZX decoder](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/lzxd.c) remains an algorithm candidate, but **its `lzxd_init` / `lzxd_decompress` / `lzxd_free` functions are declared in the internal `mspack/lzx.h` header, not the documented public `mspack.h` interface**. The upstream README's extra permission for incorporating libmspack source explicitly says not to use function calls, structures, or definitions that are not in public `mspack.h`. Therefore, a wrapper that directly calls `lzxd_*` cannot be treated as cleared for source inclusion under that extra permission. Do not vendor that wrapper into this project. A standards-compliant separate-library route or a different decoder with a suitable public API and license must be established first. The implementation is also not proven compatible with this exact XMem stream variant.
 
-The first test should use a memory-backed input adapter that concatenates the extracted chunk payload bytes in order while omitting only the external size headers. Keep the five trailing zero bytes in the input for the initial test. Initialize one LZX decoder with window 17 and the exact total output length, then decode the full 1,061,564-byte stream. If the library API's frame/output behavior requires multiple calls, retain the same decoder object between calls. Record the actual decoder configuration, consumed compressed byte count, produced byte count, and CRC32. Compare against the BFF CRC32 `cbcbbd42`. A failed test is not proof the framing is wrong: verify the regular-LZX versus LZX-DELTA mode, Intel E8 transform behavior, input padding, and bitstream continuity before changing the format hypothesis.
+A BSD-licensed ReXGlue wrapper was also found using the same internal libmspack LZX interface. Its wrapper license does not remove the underlying libmspack API and LGPL constraints; it is reference material only and is not copied.
+
+The candidate test input should be constructed by concatenating each framed block's compressed payload in order, omitting only the external size headers. Keep the five trailing zero bytes for the initial test. Use one persistent decoder state with window 17 if the selected decoder supports that configuration. Record decoder mode, consumed compressed bytes, produced bytes, errors, and CRC32. Compare against both BFF targets: Alpental SGB CRC32 `cbcbbd42` and Cobra 427 FSB CRC32 `6529a98d`. A failed test is not proof the framing is wrong: investigate regular LZX versus LZX-DELTA, Intel E8 transform behavior, padding, and bitstream continuity separately.
 
 ### Licensing and implementation guardrails
 
-- libmspack's LZX source is marked LGPL-2.1; any vendoring/integration must include the applicable license and notices and satisfy the selected linking/distribution model. Review the complete upstream license and dependency files before shipping.
+- libmspack is LGPL-2.1. Its README grants extra source-inclusion permission only under stated conditions, including the restriction to the public `mspack.h` interface. Review the complete license and distribution model before selecting any integration route.
 - Do not copy QuickBMS code (GPL-2.0) into the Android project.
 - Do not copy code from a repository whose applicable license has not been established.
 - Keep the first decoder harness separate from the Android runtime. Promote it into the NDK build only after it decodes multiple real entries with exact output lengths and CRC32 values.
@@ -138,3 +140,17 @@ The next test should use one persistent decoder state across all framed chunks, 
 - AC Cobra 427 FSB: 1,371,328 output bytes; CRC32 `6529a98d`.
 
 A failure on one entry is not sufficient to reject the block framing. Investigate bitstream continuity, per-chunk alignment, reset behavior, LZX variant, Intel E8 transform, and the five-byte suffix independently.
+
+
+## Candidate decoder-input preparation
+
+Added `scripts/prepare_xmem_lzx_stream.py`. It reuses the candidate framing parser, removes only each candidate block-size header, concatenates compressed block payloads in their original order, and preserves every byte after the final framed block. It writes a SHA-256 report for both the original payload and prepared candidate stream. This is a preprocessing utility only: it does not decode LZX, validate the codec mode, or verify the BFF CRC.
+
+The utility was run against the two user-provided payloads:
+
+| Entry | Blocks | Original input | Prepared candidate stream | Preserved suffix | Prepared SHA-256 |
+|---|---:|---:|---:|---:|---|
+| Alpental SGB | 33 | 212,732 B | 212,663 B | 5 zero bytes | `2809e046253268b75401423fbeea163623aa52c19a247288bbe9ad4fb7af4464` |
+| Cobra 427 FSB | 42 | 1,010,178 B | 1,010,091 B | 5 zero bytes | `f6a0c4be9edf2d64e19f03fbc32c139e6152e6a36750f4ca5b2f9d8a249aa66c` |
+
+Both reports explicitly retain `decompressed=false` and `crc_verified=false`. The resulting files are local test artifacts and are not committed to Git.

@@ -85,4 +85,4 @@ jobs:
           python3 scripts/inspect_bff.py --help >/dev/null
           python3 scripts/inspect_bff_v3.py --help >/dev/null
           python3 scripts/extract_bff_entry.py --help >/dev/null
-          python3 scripts/inspect_xmem_blocks.py --help >/dev/null
+          python3 scripts/inspect_xmem_blocks.py --help >/dev/null\n          python3 scripts/prepare_xmem_lzx_stream.py --help >/dev/null

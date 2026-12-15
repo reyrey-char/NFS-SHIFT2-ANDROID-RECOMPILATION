@@ -24,7 +24,9 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Parse and bounds-check version-3 BFF index/name metadata against AC_Cobra_427 and Alpental; retain metadata-only JSON output.
 - [x] Extract and inspect TYPE=2 payloads from AC Cobra and Alpental, including 33-block Alpental SGB and 42-block Cobra 427 FSB entries; verify exact declared output totals and five trailing zero bytes directly from both extracted payloads (decompression and CRC verification remain pending).
 - [ ] Validate the parser against the AUDIOMOVIES sample and additional BFF variants; do not commit copyrighted contents.
-- [x] Research a stateful LZX block-decoder reference and identify LGPL-2.1 libmspack as a candidate for an isolated compatibility harness (actual decoding and license integration review remain pending).
+- [x] Research a stateful LZX block-decoder reference and identify libmspack as an algorithm candidate; document that its internal `lzxd_*` API is outside the public `mspack.h` interface and needs a compliant integration route.
+- [x] Add and test a metadata-preserving XMem block-header stripping utility to prepare candidate LZX decoder input (does not decompress or verify CRC).
+- [ ] Select a decoder with a suitable public API/license and build an isolated harness; verify exact output lengths and BFF CRC32 for both multi-block samples.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
