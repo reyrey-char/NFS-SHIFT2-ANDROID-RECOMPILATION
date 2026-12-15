@@ -32,8 +32,10 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Confirm QuickBMS uses Microsoft's XMem API on Windows and delegates to libmspack LZX on non-Windows; identify window-17 / reset-interval-0 direct-stream configuration references.
 - [x] Add an isolated direct LZX diagnostic harness using external libmspack source (regular/DELTA modes, configurable zero padding, output CRC/size, input-consumption and Intel/E8 reporting); no third-party source vendored.
 - [x] Run the direct libmspack harness against both multi-block samples: reset interval 0 produces exact lengths but wrong CRCs; 16-frame reset fails at 512 KiB with invalid-reset warnings. Padding and reset-interval hypotheses are ruled out for this decoder configuration.
-- [x] Correct the LZX experiment model after inspecting QuickBMS's non-Windows callback: add an input mode that parses original XMem block headers lazily and preserves read boundaries; CRC validation with the new mode is pending.
-- [ ] Identify a decoder/API that matches Microsoft's PC XMem default codec and verify exact BFF CRC32 on both samples.
+- [x] Correct the LZX experiment model after inspecting QuickBMS's non-Windows callback: add an input mode that parses original XMem block headers lazily and preserves read boundaries; subsequent CRC tests produced exact output lengths but wrong CRCs, proving read-boundary preservation alone is insufficient.
+- [x] Research the NFS-relevant OpenAssetTools XMem path: one persistent LZX context is called once per XMem block, with a fresh bit-reader per call; identify the missing per-block bit-reader boundary in the current libmspack harness and the five-byte extended-block suffix.
+- [ ] Implement per-XMem-block bit-reader reset while preserving the LZX history/state, handle extended-block suffixes exactly, and verify both known BFF CRC32 values.
+- [ ] Select a decoder/API and integration route after reviewing LGPL/GPL constraints; verify exact BFF CRC32 on both samples.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
