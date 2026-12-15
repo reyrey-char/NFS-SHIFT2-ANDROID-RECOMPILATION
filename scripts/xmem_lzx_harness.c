@@ -135,9 +135,12 @@ static int save_file(const char *path, const unsigned char *data, size_t size)
         return -1;
     }
     count = fwrite(data, 1, size, file);
-    {\n        int close_result = fclose(file);\n        if (count != size || close_result != 0) {
-        fprintf(stderr, "failed writing output '%s'\n", path);
-        return -1;
+    {
+        int close_result = fclose(file);
+        if (count != size || close_result != 0) {
+            fprintf(stderr, "failed writing output '%s'\n", path);
+            return -1;
+        }
     }
     return 0;
 }
