@@ -58,9 +58,11 @@ func TestParseXMemRejectsMalformedInput(t *testing.T) {
 // verifies that ChunkDecoder resets its bit reader per XMem block while
 // retaining the active LZX block and output state.
 func TestDecodeAcrossXMemChunkBoundary(t *testing.T) {
-	firstPayload := makeUncompressedLZXPrefix([]byte("abc"))
+	firstPayload := makeUncompressedLZXPrefix([]byte("abc"), 6, true)
 	secondPayload := []byte("def")
+	thirdPayload := makeUncompressedLZXPrefix([]byte("ghi"), 3, false)
 	input := append(encodeExtendedXMemBlock(firstPayload, 3), encodeExtendedXMemBlock(secondPayload, 3)...)
+	input = append(input, encodeExtendedXMemBlock(thirdPayload, 3)...)
 
 	blocks, err := parseXMemBlocks(input)
 	if err != nil {
@@ -77,26 +79,28 @@ func TestDecodeAcrossXMemChunkBoundary(t *testing.T) {
 			t.Fatalf("DecodeTo(block %d) error = %v", i, err)
 		}
 	}
-	if got, want := output.Bytes(), []byte("abcdef"); !bytes.Equal(got, want) {
+	if got, want := output.Bytes(), []byte("abcdefghi"); !bytes.Equal(got, want) {
 		t.Fatalf("decoded output = %q, want %q", got, want)
 	}
-	if state := decoder.State(); state.DecodedBytes != 6 {
-		t.Fatalf("decoded byte state = %d, want 6", state.DecodedBytes)
+	if state := decoder.State(); state.DecodedBytes != 9 {
+		t.Fatalf("decoded byte state = %d, want 9", state.DecodedBytes)
 	}
 }
 
-func makeUncompressedLZXPrefix(firstRawBytes []byte) []byte {
-	// LZX stream header: no Intel file-size prefix.
-	// Block header: type 3 (uncompressed), 24-bit output length 6.
+func makeUncompressedLZXPrefix(firstRawBytes []byte, blockOutputSize int, includeStreamHeader bool) []byte {
+	// The optional Intel header appears only once at the start of the logical stream.
+	// Block header: type 3 (uncompressed), followed by a 24-bit output length.
 	bits := make([]byte, 0, 4)
 	writeBits := func(value uint32, count int) {
 		for bit := count - 1; bit >= 0; bit-- {
 			bits = append(bits, byte((value>>bit)&1))
 		}
 	}
-	writeBits(0, 1)
+	if includeStreamHeader {
+		writeBits(0, 1)
+	}
 	writeBits(3, 3)
-	writeBits(6, 24)
+	writeBits(uint32(blockOutputSize), 24)
 	for len(bits)%16 != 0 {
 		bits = append(bits, 0)
 	}
