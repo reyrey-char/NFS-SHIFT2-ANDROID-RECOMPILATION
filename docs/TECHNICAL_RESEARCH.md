@@ -51,7 +51,7 @@ Neither approach is implemented. A successful Vulkan loader probe only proves th
 
 ## 5. Asset and middleware investigation
 
-PC modding documentation and tools indicate a BFF archive ecosystem. Public format notes distinguish PC BFF archives (little-endian magic `" KAP"`) from Xbox 360 BFF archives (big-endian magic `"PAK "`). This is useful for offline asset inspection and confirms that PC and console data should not be treated as interchangeable.
+PC modding documentation and tools indicate a BFF archive ecosystem. A public QuickBMS script explicitly supports Need for Speed: Shift 1 and Shift 2 BFF archives and starts by matching the four-byte identifier `"PAK "` with automatic endianness handling. That script is stronger evidence for the Shift-family signature than the earlier platform-specific attribution. A reversed `" KAP"` byte sequence alone does not establish that a file is a PC archive. The exact platform variant and byte order still need validation against the actual PC installation.\n\n- QuickBMS format script: https://aluigi.altervista.org/bms/nfsshift.bms\n- QuickBMS index: https://aluigi.altervista.org/quickbms.htm
 
 - Format notes: https://github.com/Open-Source-Modding/open-source-modding.github.io/blob/main/docs/nfs/nfs-formats.md
 - A public tool called Monkey Tool lists Shift 2 among supported game profiles and supports browsing/extracting game assets: https://github.com/zimex25/Monkey-Tool
