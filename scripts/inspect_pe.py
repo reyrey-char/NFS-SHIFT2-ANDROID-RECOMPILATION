@@ -278,6 +278,25 @@ def parse_pe(data: bytes) -> dict[str, Any]:
                 relocation_summary["blocks"] += 1
                 cursor += block_size
 
+    dynamic_loading_api_names = {
+        "LoadLibraryA", "LoadLibraryW", "LoadLibraryExA", "LoadLibraryExW",
+        "GetProcAddress", "LdrLoadDll",
+    }
+    dynamic_loading_hints = []
+    for import_kind, entries in (("normal", imports), ("delay", delay_imports)):
+        for entry in entries:
+            matched = sorted(
+                symbol["name"] for symbol in entry["symbols"]
+                if "name" in symbol and symbol["name"] in dynamic_loading_api_names
+            )
+            if matched:
+                dynamic_loading_hints.append({
+                    "import_kind": import_kind,
+                    "dll": entry["dll"],
+                    "apis": matched,
+                    "meaning": "may_resolve_or_load_modules_at_runtime",
+                })
+
     return {
         "format": OPTIONAL_MAGIC[magic],
         "machine": f"0x{machine:04X}",
@@ -291,6 +310,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "delay_imports": delay_imports,
         "exports": exports,
         "tls": tls_summary,
+        "dynamic_loading_hints": dynamic_loading_hints,
         "base_relocations": relocation_summary,
     }
 
