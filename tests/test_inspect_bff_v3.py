@@ -36,6 +36,10 @@ class InspectBFFV3Tests(unittest.TestCase):
         self.assertEqual(r["entries"][0]["extension"], "dds")
         self.assertFalse(r["assets_extracted"])
 
+    def test_rejects_unverified_signature_variant(self):
+        b = bytearray(fixture()); b[:4] = b"PAK "
+        with self.assertRaisesRegex(BFFError, "unrecognized signature"): inspect_bytes(bytes(b))
+
     def test_rejects_wrong_index_size(self):
         b = bytearray(fixture()); struct.pack_into("<I", b, 0x118, 0x2B)
         with self.assertRaisesRegex(BFFError, "index size mismatch"): inspect_bytes(bytes(b))
