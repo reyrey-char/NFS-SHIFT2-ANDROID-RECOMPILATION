@@ -77,3 +77,20 @@ New local tools:
 ### Next validation gate
 
 Completed for one real TYPE=2 payload from each sample archive: both framing reports are valid, each contains one block, and each block's declared output equals the BFF expected output. Both entries end in five zero bytes. Next, inspect additional TYPE=2 entries (including at least one multi-block candidate) to determine whether the zero suffix is consistent. Then build a separate native LZX decoder harness that preserves the full input initially; compare exact output length and CRC32 against a known-good reference before deciding whether the suffix is padding or required input.
+
+
+## Multi-block payload observation: Alpental SGB
+
+A larger TYPE=2 entry, `tracks\\alpental\\alpental.sgb`, was extracted from the user-provided Alpental BFF and inspected without decompression. The BFF entry declares 1,061,564 uncompressed bytes, 212,732 compressed bytes, and CRC32 `cbcbbd42`.
+
+The framing inspector reports 33 contiguous blocks:
+- Blocks 0–31 use the candidate two-byte `short_32k` header and each declare 32,768 output bytes.
+- Block 32 uses the candidate five-byte `extended_ff` header and declares 12,988 output bytes.
+- The declared output sum is exactly `32 * 32,768 + 12,988 = 1,061,564`, matching the BFF entry size.
+- The final framed payload byte is at offset 212,727; the extracted input is 212,732 bytes, leaving five trailing zero bytes (`00 00 00 00 00`).
+
+This is the first inspected multi-block real entry and confirms that the candidate framing inspector can account for a mixed short-block/final-extended-block layout with an exact declared output total. It also shows the same five-zero-byte suffix seen in the two small single-block samples. These are structural observations only: no LZX block has been decoded, no stream-independence or window behavior has been established, and the entry CRC32 has not been verified. The header interpretation remains a hypothesis until a compatible decoder produces the exact expected bytes and CRC.
+
+### Updated next validation gate
+
+Inspect another multi-block entry from a different BFF archive and at least one stored/uncompressed entry as a control. Then build or integrate a license-compatible native decoder harness, initially passing the complete extracted input including all five zero bytes. Verify exact output length and BFF CRC32 across single-block and multi-block entries before deciding how the suffix and block boundaries must be handled.
