@@ -32,3 +32,6 @@ Thumbs.db
 # Local metadata reports can contain private installation paths
 *-pe-report.json
 shift2-inventory*.json
+
+# Local BFF signature reports can contain private installation paths
+*-bff-report.json
