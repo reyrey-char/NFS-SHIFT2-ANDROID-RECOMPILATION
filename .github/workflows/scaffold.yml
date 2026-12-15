@@ -104,4 +104,4 @@ jobs:
             OUTPUT_BIN="$RUNNER_TEMP/xmem_lzx_harness" \
             bash scripts/build_xmem_lzx_harness.sh
           test -x "$RUNNER_TEMP/xmem_lzx_harness"
-          "$RUNNER_TEMP/xmem_lzx_harness" --help >/dev/null
+          "$RUNNER_TEMP/xmem_lzx_harness" --help 2>&1 | grep -q -- '--input-framing raw|xmem-blocks'
