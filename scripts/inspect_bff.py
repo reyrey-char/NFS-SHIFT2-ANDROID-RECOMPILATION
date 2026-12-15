@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Identify known Need for Speed BFF magic values without parsing or extracting archives."""
+"""Identify candidate Slightly Mad Studios BFF signatures without parsing archives."""
 
 from __future__ import annotations
 
@@ -8,11 +8,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-PC_BFF_MAGIC = b" KAP"
-XBOX360_BFF_MAGIC = b"PAK "
-MAGIC_LABELS = {
-    PC_BFF_MAGIC: "pc_little_endian_candidate",
-    XBOX360_BFF_MAGIC: "xbox360_big_endian_candidate",
+# QuickBMS nfsshift.bms uses idstring "PAK " with automatic endian handling.
+# The reversed byte sequence is recorded as a candidate only; it is not
+# independently attributed to a specific platform or byte order.
+SIGNATURE_LABELS = {
+    b"PAK ": "slightly_mad_studios_bff_candidate",
+    b" KAP": "reversed_pak_signature_candidate",
 }
 
 
@@ -21,7 +22,7 @@ def inspect_file(path: Path) -> dict[str, Any]:
     with path.open("rb") as stream:
         prefix = stream.read(4)
 
-    label = MAGIC_LABELS.get(prefix, "unknown")
+    label = SIGNATURE_LABELS.get(prefix, "unknown")
     return {
         "path": str(path),
         "size_bytes": size,
@@ -29,6 +30,7 @@ def inspect_file(path: Path) -> dict[str, Any]:
         "magic_ascii": prefix.decode("ascii", errors="replace"),
         "classification": label,
         "confidence": "signature_only" if label != "unknown" else "unrecognized",
+        "endianness": "undetermined",
         "archive_index_parsed": False,
         "assets_extracted": False,
     }
@@ -57,6 +59,7 @@ def main() -> int:
         "results": [inspect_file(path) for path in candidates],
         "limitations": [
             "A matching four-byte signature is only a format lead, not full validation.",
+            "The signature alone does not establish platform or byte order.",
             "No archive index, entry offsets, compression, checksums, or asset contents are parsed.",
             "Unknown signatures may belong to another BFF variant or a different container format.",
         ],
