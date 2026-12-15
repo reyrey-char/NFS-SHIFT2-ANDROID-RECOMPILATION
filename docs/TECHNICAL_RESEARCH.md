@@ -19,7 +19,7 @@ This repository targets **Need for Speed: Shift 2 Unleashed (Xbox 360)**. A publ
 - Documentation: https://docs.rexglue.com/
 - Getting started: https://docs.rexglue.com/getting-started/
 
-Important: the SDK is described as early development. Its documented platform presets and ARM64 support must not be confused with a guaranteed Android-ready build. Android requires a target-specific toolchain, runtime integration, graphics/input/audio/storage backends, and application packaging.
+Important platform correction from the current official documentation: ReXGlue is experimental and its documented presets are Windows, Linux and macOS, with ARM64 presets for Windows, Linux and macOS. The documented Linux ARM64 target is NOT the Android NDK target. The docs describe Vulkan graphics on supported desktop host targets, not a ready-made Android backend. Therefore ReXGlue is a candidate for investigation, not an Android-ready SDK. An Android port would require a separate Android NDK/CMake toolchain integration and validation of all runtime dependencies, platform APIs, graphics/input/audio/storage backends, and APK packaging.
 
 **XenonRecomp** is a useful lower-level reference, but its own README explicitly says it only generates C++ and does not provide a runtime:
 https://github.com/hedge-dev/xenonrecomp
@@ -29,8 +29,13 @@ https://github.com/hedge-dev/xenonrecomp
 A public NFS Carbon Xbox 360 project is listed as targeting Android ARM64:
 https://github.com/reacher-z/awesome-rea/blob/e5ef36c8c68c9eb8a928d188a338d8f3bbefd8a2/docs/cases/game-3.md
 
-An Android port of Sonic Unleashed Recompiled also demonstrates the amount of platform work involved: Android application integration, touch/controller input, audio, storage, Vulkan/GPU-driver considerations, and user-supplied game files:
+An Android port of Sonic Unleashed Recompiled is an architectural reference for Android application integration, touch/controller input, audio, storage, Vulkan/GPU-driver considerations, and user-supplied game files:
 https://github.com/sansnope/unleashedrecomp-android
+
+The ReXGlue documentation currently lists platform presets for Windows, Linux and macOS (including ARM64 presets), but not Android. Its Linux ARM64 preset must not be presented as Android support. See the official platform and build documentation:
+- https://docs.rexglue.com/
+- https://docs.rexglue.com/getting-started/
+- https://docs.rexglue.com/reference/cmake/
 
 These projects are architectural references only. Their game-specific code, executable metadata, patches, and assets cannot be assumed to work with Shift 2.
 
@@ -63,7 +68,7 @@ Lawfully obtained Xbox 360 disc image / extracted files
                        + Vulkan backend
 ```
 
-This is a target architecture, not an implemented pipeline. The renderer may require substantial Xenos GPU work; simply compiling generated C++ for ARM64 is not enough to render the game.
+This is a target architecture, not an implemented pipeline. The renderer may require substantial Xenos GPU work; simply compiling generated C++ for ARM64 is not enough to render the game. Android support is a separate porting task because the documented ReXGlue presets do not currently include Android.
 
 ## Major unknowns to resolve from the actual title
 
