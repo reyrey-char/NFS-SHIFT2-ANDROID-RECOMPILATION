@@ -6,9 +6,9 @@ import (
 	"hash/crc32"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
-	"path/filepath"
 
 	lzx "github.com/kentalee/go-lzx"
 )
