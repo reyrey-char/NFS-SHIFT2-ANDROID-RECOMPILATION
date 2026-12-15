@@ -1,93 +1,123 @@
-# Technical research: Xbox 360 → Android ARM64
+# Technical research: NFS Shift 2 PC → Android ARM64
 
-**Status:** feasibility research. No game executable has been analyzed yet.
+**Status:** initial feasibility research. No PC game executable has been analyzed in this project yet.
 
-## Findings
+## 1. Primary target and verified research leads
 
-### 1. The target is a distinct title
+The primary source target is now the **Windows PC release** of Need for Speed: Shift 2 Unleashed. The intended runtime remains Android ARM64.
 
-This repository targets **Need for Speed: Shift 2 Unleashed (Xbox 360)**. A public case study exists for the first **Need for Speed: SHIFT**, but that is a different game and cannot be treated as a ready-made Shift 2 port.
+Public technical documentation reports:
+- Windows executable: 32-bit Intel x86 (PE32).
+- Graphics API: Direct3D 9.0c.
+- Physics middleware: PhysX.
+- Audio middleware: FMOD API 4.32.
+- Cutscenes: Bink Video.
 
-- First SHIFT recompilation case listing: https://github.com/reacher-z/awesome-rea/blob/e5ef36c8c68c9eb8a928d188a338d8f3bbefd8a2/docs/cases/game-3.md
-- The same listing identifies an Xbox 360 NFS Carbon project targeting Android ARM64. This is useful as a platform precedent, not proof of Shift 2 compatibility.
+Source: [PCGamingWiki — Shift 2 Unleashed](https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed).
 
-### 2. Candidate CPU recompilation technology
+Treat these as initial leads, not immutable facts: verify the exact executable, patch level, loaded modules, and imports from the user's legally obtained PC copy before designing around them.
 
-**ReXGlue** is the first candidate to evaluate. Its public SDK describes ahead-of-time translation of Xbox 360 PowerPC code in an XEX into C++, then linking generated code with a host runtime that replaces console services.
+## 2. Why PC is a better starting point than Xbox 360
 
-- SDK: https://github.com/rexglue/rexglue-sdk
-- Documentation: https://docs.rexglue.com/
-- Getting started: https://docs.rexglue.com/getting-started/
+The PC version avoids the Xbox 360-specific PowerPC instruction set, XEX container, Xbox kernel/XAM APIs, and Xenos GPU command path. It also has a more accessible Windows executable and PC asset/modding ecosystem.
 
-Important platform correction from the current official documentation: ReXGlue is experimental and its documented presets are Windows, Linux and macOS, with ARM64 presets for Windows, Linux and macOS. The documented Linux ARM64 target is NOT the Android NDK target. The docs describe Vulkan graphics on supported desktop host targets, not a ready-made Android backend. Therefore ReXGlue is a candidate for investigation, not an Android-ready SDK. An Android port would require a separate Android NDK/CMake toolchain integration and validation of all runtime dependencies, platform APIs, graphics/input/audio/storage backends, and APK packaging.
+It is not automatically easy to port:
+- The expected x86 executable still differs from Android ARM64.
+- Windows APIs and desktop process assumptions need translation, shims, or replacement.
+- Direct3D 9.0c is not an Android-native graphics API.
+- PhysX, FMOD, and Bink versions/ABIs may not have suitable Android ARM64 binaries.
+- The game may rely on undocumented engine behavior, timing, filesystem layouts, or CPU-specific code.
 
-**XenonRecomp** is a useful lower-level reference, but its own README explicitly says it only generates C++ and does not provide a runtime:
-https://github.com/hedge-dev/xenonrecomp
+The practical advantage is a simpler source platform and asset inspection path, not a ready-made Android port.
 
-### 3. Android precedent
+## 3. CPU execution strategy — open decision
 
-A public NFS Carbon Xbox 360 project is listed as targeting Android ARM64:
-https://github.com/reacher-z/awesome-rea/blob/e5ef36c8c68c9eb8a928d188a338d8f3bbefd8a2/docs/cases/game-3.md
+Evaluate these options only after inspecting the PE executable and its dependencies:
 
-An Android port of Sonic Unleashed Recompiled is an architectural reference for Android application integration, touch/controller input, audio, storage, Vulkan/GPU-driver considerations, and user-supplied game files:
-https://github.com/sansnope/unleashedrecomp-android
+1. **Static recompilation / binary translation:** translate x86 machine code to ARM64 ahead of time. Must handle instruction coverage, x87/SSE state, flags, exceptions, indirect branches, callbacks, imports, relocations, and multithreading. No candidate is selected or proven yet.
+2. **Compatibility runtime:** run x86 code through a user-mode translation/runtime stack on Android. This may accelerate a prototype but does not meet the native-port goal by itself and may retain substantial Windows compatibility overhead.
+3. **Selective engine replacement:** reimplement or replace subsystems such as rendering, audio, input, filesystem, and platform services, while reusing only components whose interfaces and behavior can be established.
 
-The ReXGlue documentation currently lists platform presets for Windows, Linux and macOS (including ARM64 presets), but not Android. Its Linux ARM64 preset must not be presented as Android support. See the official platform and build documentation:
-- https://docs.rexglue.com/
-- https://docs.rexglue.com/getting-started/
-- https://docs.rexglue.com/reference/cmake/
+Do not assume Xbox 360 tools such as ReXGlue or XenonRecomp apply to this PC executable. They target PowerPC/XEX workflows and are no longer the project's primary CPU path.
 
-These projects are architectural references only. Their game-specific code, executable metadata, patches, and assets cannot be assumed to work with Shift 2.
+## 4. Graphics strategy
 
-## Proposed architecture
+The PC version is documented as using Direct3D 9.0c. Two candidate approaches need evaluation:
+
+- **D3D9 compatibility/translation layer:** map the game's D3D9 calls and shader behavior onto Vulkan. Verify whether the selected implementation can be built for Android/Bionic and whether it supports the game's required D3D9 features.
+- **Native renderer replacement:** recover the engine's resource, shader, render-state, and scene behavior, then implement a new Android Vulkan renderer. This is a larger reverse-engineering task but offers more control over mobile lifecycle and performance.
+
+Neither approach is implemented. A successful Vulkan loader probe only proves that the Android system exposes Vulkan; it does not translate D3D9 calls or render the game.
+
+## 5. Asset and middleware investigation
+
+PC modding documentation and tools indicate a BFF archive ecosystem. Public format notes distinguish PC BFF archives (little-endian magic `" KAP"`) from Xbox 360 BFF archives (big-endian magic `"PAK "`). This is useful for offline asset inspection and confirms that PC and console data should not be treated as interchangeable.
+
+- Format notes: https://github.com/Open-Source-Modding/open-source-modding.github.io/blob/main/docs/nfs/nfs-formats.md
+- A public tool called Monkey Tool lists Shift 2 among supported game profiles and supports browsing/extracting game assets: https://github.com/zimex25/Monkey-Tool
+
+These are research leads; independently verify tool provenance, supported build variants, and output correctness. Do not commit extracted commercial game assets.
+
+Middleware items to inventory:
+- PhysX runtime and the exact version/API used.
+- FMOD 4.32 calls, codecs, soundbank layout, and audio threading.
+- Bink video decoding and whether cutscenes can be replaced by a supported Android decoder or omitted during an early prototype.
+
+## 6. Proposed architecture
 
 ```text
-Lawfully obtained Xbox 360 disc image / extracted files
-                    |
-                    v
-        Local extraction and validation
-                    |
-                    v
-         XEX metadata and import analysis
-                    |
-                    v
-          PowerPC static recompilation
-                    |
-                    v
-           Generated C++ translation
-                    |
-                    v
-     Shift 2-specific Xbox 360 compatibility runtime
-          |          |          |          |
-        Kernel     Graphics    Audio      Input
-          |          |          |          |
-          +----------+----------+----------+
-                             |
-                             v
-                  Android ARM64 application
-                       + Vulkan backend
+Lawfully obtained PC game installation
+                 |
+                 v
+       PE32 executable + DLL inventory
+                 |
+                 v
+    Imports / runtime / asset inspection
+                 |
+          +------+------+
+          |             |
+          v             v
+  x86 CPU strategy   Game data/BFF tools
+  (open decision)    (offline analysis)
+          |             |
+          v             |
+ Android-compatible platform/runtime shims
+          |
+          +-------------------------------+
+          |               |               |
+          v               v               v
+     D3D9 strategy     PhysX/audio      Input/files/
+   (Vulkan mapping)    adapters         threading
+          |               |               |
+          +---------------+---------------+
+                          |
+                          v
+                Android ARM64 application
+                     + Vulkan backend
 ```
 
-This is a target architecture, not an implemented pipeline. The renderer may require substantial Xenos GPU work; simply compiling generated C++ for ARM64 is not enough to render the game. Android support is a separate porting task because the documented ReXGlue presets do not currently include Android.
+This is a proposed architecture, not implemented software. The Android NDK/Vulkan diagnostic shell is a separate foundation already built in CI.
 
-## Major unknowns to resolve from the actual title
+## 7. Known unknowns
 
-- Which executable/module is the game entry point, and are there additional XEX modules?
-- XEX version, title ID, base address, imports, exports, and title-update requirements.
-- PowerPC instruction coverage, function-boundary discovery, jump tables, exception use, and indirect calls.
-- Xbox kernel/XAM functions and hardware interfaces actually used by the game.
-- Xenos command processor, EDRAM, render-target resolve, texture formats, and shader translation requirements.
-- Audio codec / XMA paths, controller handling, filesystem assumptions, timing, and threading.
-- Memory footprint and performance on target Android devices.
+- Exact PC edition, patch level, PE machine type, entry point, imports, and dynamically loaded modules.
+- Whether the executable uses packers, anti-tamper, activation modules, or runtime code generation.
+- x87/SSE instruction usage and CPU translation feasibility.
+- Windows API surface and assumptions about process memory, threads, files, registry, and timing.
+- PhysX ABI/version and feasibility of replacing the physics layer.
+- FMOD/Bink interfaces, codec requirements, and licensing constraints.
+- D3D9 feature usage, shader bytecode, render-target formats, and renderer integration boundary.
+- BFF archive variants and the relationship between asset data and runtime systems.
+- Actual memory and performance requirements on target Android devices.
 
-## Decision
+## 8. Decision
 
-Proceed with a **ReXGlue-based feasibility evaluation**, while keeping the runtime and Android integration as separate workstreams. Do not vendor or pin an SDK revision until a small reproducible build experiment confirms its license, toolchain, and target requirements.
+Proceed with PC executable and asset reconnaissance first. Keep the CPU translation strategy and D3D9 graphics strategy open until the actual game build has been inspected. Preserve the existing Android ARM64 NDK and Vulkan diagnostic work. Do not claim a playable build or performance improvement before device testing.
 
 ## Sources checked
 
-- ReXGlue SDK: https://github.com/rexglue/rexglue-sdk
-- ReXGlue documentation: https://docs.rexglue.com/
-- XenonRecomp: https://github.com/hedge-dev/xenonrecomp
-- NFS SHIFT / NFS Carbon recompilation case index: https://github.com/reacher-z/awesome-rea/blob/e5ef36c8c68c9eb8a928d188a338d8f3bbefd8a2/docs/cases/game-3.md
-- Unleashed Recompiled Android: https://github.com/sansnope/unleashedrecomp-android
+- PCGamingWiki: https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed
+- NFS archive format notes: https://github.com/Open-Source-Modding/open-source-modding.github.io/blob/main/docs/nfs/nfs-formats.md
+- Monkey Tool: https://github.com/zimex25/Monkey-Tool
+- Android Vulkan implementation: https://source.android.com/docs/core/graphics/implement-vulkan
+- Android Vulkan overview: https://developer.android.com/games/develop/vulkan/overview
