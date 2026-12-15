@@ -122,8 +122,9 @@ static std::string vulkan_report() {
         VkQueueFamilyProperties queues[16]{};
         const std::uint32_t shown_queues = queue_count < 16 ? queue_count : 16;
         if (shown_queues > 0) {
+            std::uint32_t queue_capacity = shown_queues;
             vkGetPhysicalDeviceQueueFamilyProperties(
-                devices[i], &queue_count, queues);
+                devices[i], &queue_capacity, queues);
         }
 
         bool graphics_queue = false;
