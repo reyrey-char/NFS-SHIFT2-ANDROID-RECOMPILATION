@@ -10,7 +10,7 @@ on:
 # Keep only the latest scaffold validation for this branch.
 concurrency:
   group: scaffold-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -53,6 +53,8 @@ jobs:
           test -s tests/test_inspect_pe.py
           test -s scripts/inspect_bff.py
           test -s tests/test_inspect_bff.py
+          test -s scripts/inspect_bff_v3.py
+          test -s tests/test_inspect_bff_v3.py
           test -s .github/workflows/android-app.yml
           test -s .github/workflows/android-ndk-probe.yml
           grep -q "Status: research scaffold" README.md
@@ -74,3 +76,4 @@ jobs:
           set -euo pipefail
           python3 scripts/inspect_pe.py --help >/dev/null
           python3 scripts/inspect_bff.py --help >/dev/null
+          python3 scripts/inspect_bff_v3.py --help >/dev/null
