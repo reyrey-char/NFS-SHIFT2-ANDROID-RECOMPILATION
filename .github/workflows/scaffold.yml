@@ -32,6 +32,8 @@ jobs:
           test -s docs/ROADMAP.md
           test -s docs/TECHNICAL_RESEARCH.md
           test -s docs/INPUT_CHECKLIST.md
+          test -s docs/ANDROID_PORTING_GAPS.md
           grep -q "Status: preparation / research scaffold only" README.md
           grep -q "Need for Speed: Shift 2 Unleashed" docs/TECHNICAL_RESEARCH.md
+          grep -q "does not" docs/ANDROID_PORTING_GAPS.md
           echo "Research scaffold is present. No game recompilation or APK build is performed."
