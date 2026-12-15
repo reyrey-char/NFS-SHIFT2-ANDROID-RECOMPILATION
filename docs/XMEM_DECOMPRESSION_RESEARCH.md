@@ -238,3 +238,21 @@ Because CAB extraction produced the exact output lengths but incorrect CRCs, the
 5. Only after that, isolate regular LZX versus LZX-DELTA, reset behavior, and trailing-zero handling.
 
 The public CAB experiment is therefore complete as a structural test but failed the content-integrity gate. No decoder has yet produced a BFF-CRC-matching output.
+
+
+
+## Independent XMem-style block decoder reference: vgmstream
+
+An additional independent implementation was inspected in vgmstream's `src/meta/xnb_streamfile.h` (pinned source revision `cd98dc3337de202a7bf641a3e6e718546f1ecb99`). Its optional XNB LZX path recognizes the same two block headers:
+- `0xFF` + 16-bit BE output size + 16-bit BE compressed size;
+- otherwise, 16-bit BE compressed size and an assumed 32 KiB output.
+
+Unlike the synthetic CAB adapter, this wrapper calls a block-oriented `lzx_decompress(state, src, dst, src_size, dst_size)` for each chunk while retaining one decoder state across chunks. It initializes the decoder once per entry and resets it only when the containing stream is reset. This independently corroborates the candidate header layout and gives a useful API shape for a future harness. It is an XNB implementation, not a Shift 2 decoder validation; its window setting is 16, so it does not establish Shift 2's window parameter. No code was copied.
+
+Source: [vgmstream xnb_streamfile.h](https://github.com/vgmstream/vgmstream/blob/cd98dc3337de202a7bf641a3e6e718546f1ecb99/src/meta/xnb_streamfile.h).
+
+## CAB LZX Intel E8 header behavior
+
+The inspected libmspack `lzxd.c` reads an initial LZX stream header bit. If set, it reads a 32-bit Intel filesize; E8 post-processing is only applied when that value is nonzero and the decoder has marked the stream as containing the E8 symbol (or an uncompressed LZX block). The transform skips the final 10 bytes of each output frame and is limited to early frames. Therefore E8 is a concrete variable in the CAB experiment, but the CRC mismatches do not prove it is the cause. The public `cabextract` CLI does not provide a simple per-run switch to disable this transform.
+
+The next harness should preserve one decoder state across original XMem chunks and expose the Intel header/filesize and E8 decision. Compare transformed and untransformed output while holding framing, window, chunk order, and suffix bytes constant. Also test whether the decoder expects standard LZX or LZX-DELTA; do not change multiple variables in one experiment.
