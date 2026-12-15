@@ -25,7 +25,7 @@ def inspect_bytes(data: bytes, source: str = "<memory>") -> dict[str, Any]:
     if len(data) < HEADER_OFFSET:
         raise BFFError("file is too short for the BFF header")
     signature = data[:4]
-    if signature not in (b" KAP", b"PAK "):
+    if signature != b" KAP":
         raise BFFError(f"unrecognized signature {signature.hex()}")
     version = _u32(data, 4, "version") & 0xFF
     if version != 3:
