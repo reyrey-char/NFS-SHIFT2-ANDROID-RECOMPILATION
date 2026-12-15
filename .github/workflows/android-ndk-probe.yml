@@ -46,7 +46,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # sdkmanager exits successfully after accepting licenses; `yes` may
+          # receive SIGPIPE once sdkmanager has consumed the final response.
+          set +o pipefail
           yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
           sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
           test -f "$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
 
