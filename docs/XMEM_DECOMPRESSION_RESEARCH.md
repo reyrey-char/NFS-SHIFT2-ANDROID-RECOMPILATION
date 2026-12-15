@@ -283,3 +283,27 @@ No candidate is selected for integration yet. Keep the decoder experiment isolat
 
 For each experiment, preserve original XMem chunk boundaries and suffix bytes, record window and reset configuration, expose Intel/E8 behavior where applicable, and require exact output length plus BFF CRC32 before calling a path compatible.
 
+## PC XMem versus Xbox 360 LDI: decoder path correction
+
+A source-level check of QuickBMS's `unxmemlzx()` confirms two distinct paths:
+- On Windows, QuickBMS declares and calls Microsoft's `XMemCreateDecompressionContext` / `XMemDecompress` APIs.
+- In the non-Windows build, the implementation is delegated to `appDecompressLZX` (documented by the maintainer in the [QuickBMS XMem discussion](https://reshax.com/topic/8426-xmemdecompress-error-with-non-xdk-implementation/)).
+
+This means the target PC BFF path is Microsoft's PC XMem default codec, not automatically the Xbox 360 kernel LDI decoder. Xenia's BSD LDI implementation is now demoted to a secondary comparison hypothesis; do not use it as the primary decoder candidate.
+
+Two independent source references reinforce the likely LZX configuration:
+- QuickBMS maintainer discussion says the libmspack wrapper's historical hardcoded window sizes were 21 for CAB and 16 for CHM, while XMem required 17; the wrapper was being extended to accept arbitrary parameters. [QuickBMS forum discussion](http://zenhax.com/viewtopic.php@t=556&start=200.html)
+- UEViewer's non-XDK Xbox 360 LZX path initializes libmspack with window bits 17, reset interval 0, a 256 KiB input buffer, and the known output size, then decompresses the complete supplied stream. This is a useful configuration reference, not proof that the BFF stream is byte-for-byte identical. [UEViewer source](https://github.com/gildor2/ueviewer/blob/a0bfb468d42be831b126632fd8a0ae6b3614f981/Unreal/UnCoreCompression.cpp)
+
+The existing CAB experiment used window bits 17, but a CAB wrapper is still only an indirect route: its framing, folder stream behavior, and Intel E8 processing may differ from calling the LZX stream decoder directly on the concatenated XMem payload. Therefore its matching output sizes and failing CRCs do not rule out a correctly configured direct stream decoder.
+
+### Revised next experiment
+
+1. Use the existing prepared stream (all original XMem block headers stripped and payloads concatenated in order) as the direct LZX input candidate.
+2. Configure a stateful LZX decoder with window bits 17, reset interval 0, 256 KiB input buffer, and the BFF-declared output size.
+3. Record whether the decoder accepts the initial Intel header and whether E8 post-processing is applied.
+4. Keep the five original trailing zero bytes and any additional 16-byte API padding as separate, explicit variants; do not merge them into one unexplained input.
+5. Require exact output size and the original BFF CRC32 for both Alpental SGB and Cobra 427 FSB.
+
+This is a diagnostic experiment only. The libmspack internal `lzxd_*` API is not a public API and has LGPL obligations; do not vendor it or integrate it into Android without a compliant dependency decision. No third-party source code was copied.
+
