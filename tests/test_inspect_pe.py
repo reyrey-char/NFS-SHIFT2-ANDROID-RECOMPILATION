@@ -44,10 +44,10 @@ class ParsePETests(unittest.TestCase):
         struct.pack_into("<II", data, optional + 96 + 13 * 8, 0x10A0, 64)
         # RVA-based delay descriptor, followed by a zero terminator.
         struct.pack_into("<IIIIIIII", data, 0x2A0, 1, 0x10E0, 0, 0x1100, 0x1100, 0, 0, 0)
-        data[0x2E0:0x2EC] = b"FMODL32.dll\\0"
+        data[0x2E0:0x2EC] = b"FMODL32.dll\0"
         struct.pack_into("<II", data, 0x300, 0x1120, 0)
         struct.pack_into("<H", data, 0x320, 7)
-        data[0x322:0x32E] = b"FMOD_System\\0"
+        data[0x322:0x32E] = b"FMOD_System\0"
 
         result = parse_pe(bytes(data))
         self.assertEqual(result["delay_imports"][0]["dll"], "FMODL32.dll")
