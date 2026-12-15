@@ -131,7 +131,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             descriptor = rva_to_offset(import_rva)
             for _ in range(min(import_size // 20 + 1, MAX_IMPORTS)):
                 oft, _time, _chain, name_rva, first_thunk = r.unpack("<IIIII", descriptor)
-                if not any((oft, name_rva, first_thunk)):
+                if not any((oft, _time, _chain, name_rva, first_thunk)):
                     break
                 dll_name = r.cstring(rva_to_offset(name_rva))
                 imports.append({"dll": dll_name, "symbols": read_thunks(oft or first_thunk)})
@@ -147,7 +147,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             for _ in range(min(delay_size // 32 + 1, MAX_IMPORTS)):
                 (attributes, name_value, _module_handle, iat_value, int_value,
                  _bound_iat, _unload_iat, timestamp_value) = r.unpack("<IIIIIIII", descriptor)
-                if not any((attributes, name_value, iat_value, int_value, timestamp_value)):
+                if not any((attributes, name_value, _module_handle, iat_value, int_value, _bound_iat, _unload_iat, timestamp_value)):
                     break
                 # grAttrs bit 0 means descriptor fields are RVAs; otherwise they are VAs.
                 def delay_value_to_rva(value: int) -> int:
