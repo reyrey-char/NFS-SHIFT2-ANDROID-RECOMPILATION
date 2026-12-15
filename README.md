@@ -2,7 +2,7 @@
 
 An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (Xbox 360)**.
 
-> **Status: preparation / research scaffold only.** This repository does not yet contain the game executable, game assets, a PowerPC recompiler pipeline, an Xbox 360 compatibility runtime, or an Android renderer. No playable build is claimed.
+> **Status: preparation / research scaffold plus an unverified Android NDK probe.** This repository does not yet contain the game executable, game assets, a PowerPC recompiler pipeline, an Xbox 360 compatibility runtime, or an Android renderer. No playable build is claimed.
 
 ## Goal
 
@@ -18,19 +18,22 @@ Research whether the Xbox 360 version can be brought to Android ARM64 through st
 6. Build and test native Android ARM64 components.
 7. Package only when the required implementation exists.
 
-## Repository layout (planned)
+## Repository layout
 
-- `.github/workflows/` — CI and serialized workflow queue.
+- `.github/workflows/` — scaffold checks and Android NDK probe CI.
+- `android/native/` — minimal CMake native compile/link probe.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
-- `scripts/` — reproducible inspection and build helper scripts.
-- `src/` — original project code and compatibility components.
-- `tests/` — tests for project-owned code.
+- `scripts/` — future reproducible inspection and build helpers.
+- `src/` — future original project code and compatibility components.
+- `tests/` — future tests for project-owned code.
 
-Directories will be added with their first real files. This scaffold intentionally does not invent game-specific build commands or dependencies before the executable and research results are available.
+## Android NDK probe
+
+The workflow `.github/workflows/android-ndk-probe.yml` is configured to compile a tiny C++ shared library for Android `arm64-v8a` using Android NDK r27c. It is only a compiler/linker smoke test: it does not produce an APK, run on a phone, test Vulkan, build ReXGlue, or recompile the game. Its CI result has not yet been confirmed.
 
 ## CI queue
 
-The starter workflow uses one repository-wide concurrency group with `queue: max`:
+Both workflows use one repository-wide concurrency group with `queue: max`:
 - at most one run in the group executes at a time;
 - up to 100 runs may wait;
 - extra runs are canceled when the queue is full.
@@ -43,15 +46,11 @@ Use game data dumped from a copy you are legally entitled to use, subject to loc
 
 ## Current limitations
 
-The initial CI job only validates that the scaffold is present. It is **not** a recompilation or Android APK build. A real build pipeline can only be added after the executable format, toolchain, runtime architecture, and source layout have been established.
-
+The scaffold workflow validates repository documents. The Android NDK workflow attempts a minimal ARM64 shared-library compile/link check. Neither workflow is a game recompilation or Android APK build. A real game build requires the executable format, toolchain, runtime architecture, and source layout to be established.
 
 ## Research documents
 
 - [Technical research and architecture](docs/TECHNICAL_RESEARCH.md)
 - [Game input and local analysis checklist](docs/INPUT_CHECKLIST.md)
 - [Project roadmap](docs/ROADMAP.md)
-
-The CI scaffold check verifies these documents exist. It does not download or build the game.
-
 - [Android platform feasibility and porting gaps](docs/ANDROID_PORTING_GAPS.md)
