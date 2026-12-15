@@ -37,6 +37,23 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["imports"][0]["dll"], "KERNEL32.dll")
         self.assertEqual(result["imports"][0]["symbols"][0]["name"], "ExitProcess")
 
+    def test_reads_delay_load_imports(self):
+        data = bytearray(make_pe32_with_import())
+        optional = 0x98
+        # IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT (index 13).
+        struct.pack_into("<II", data, optional + 96 + 13 * 8, 0x10A0, 64)
+        # RVA-based delay descriptor, followed by a zero terminator.
+        struct.pack_into("<IIIIIIII", data, 0x2A0, 1, 0x10E0, 0, 0x1100, 0x1100, 0, 0, 0)
+        data[0x2E0:0x2ED] = b"FMODL32.dll\\0"
+        struct.pack_into("<II", data, 0x300, 0x1120, 0)
+        struct.pack_into("<H", data, 0x320, 7)
+        data[0x322:0x32E] = b"FMOD_System\\0"
+
+        result = parse_pe(bytes(data))
+        self.assertEqual(result["delay_imports"][0]["dll"], "FMODL32.dll")
+        self.assertEqual(result["delay_imports"][0]["symbols"][0]["name"], "FMOD_System")
+        self.assertEqual(result["delay_imports"][0]["symbols"][0]["hint"], 7)
+
     def test_reads_pe32_plus_architecture(self):
         data = bytearray(0x300)
         data[0:2] = b"MZ"
