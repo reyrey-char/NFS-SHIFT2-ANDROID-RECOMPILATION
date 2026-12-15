@@ -44,3 +44,12 @@ Use game data dumped from a copy you are legally entitled to use, subject to loc
 ## Current limitations
 
 The initial CI job only validates that the scaffold is present. It is **not** a recompilation or Android APK build. A real build pipeline can only be added after the executable format, toolchain, runtime architecture, and source layout have been established.
+
+
+## Research documents
+
+- [Technical research and architecture](docs/TECHNICAL_RESEARCH.md)
+- [Game input and local analysis checklist](docs/INPUT_CHECKLIST.md)
+- [Project roadmap](docs/ROADMAP.md)
+
+The CI scaffold check verifies these documents exist. It does not download or build the game.
