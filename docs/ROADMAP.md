@@ -28,14 +28,15 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add and test a metadata-preserving XMem block-header stripping utility to prepare candidate LZX decoder input (does not decompress or verify CRC).
 - [x] Add and test a synthetic CAB adapter that maps candidate XMem blocks to CAB LZX CFDATA records for a public-API decoder experiment (compatibility remains unverified).
 - [x] Run the synthetic CABs through Termux cabextract and confirm exact output lengths for Alpental SGB and Cobra 427 FSB (CAB parsing succeeds; both BFF CRC32 checks fail, so decompression compatibility remains unverified).
-- [x] Audit CHMLib/vgmstream and Xenia LZX candidates, including API and license constraints; no candidate approved for integration yet.
+- [x] Audit CHMLib/vgmstream and Xenia LZX candidates, including API and license constraints; no candidate approved for runtime integration yet.
 - [x] Confirm QuickBMS uses Microsoft's XMem API on Windows and delegates to libmspack LZX on non-Windows; identify window-17 / reset-interval-0 direct-stream configuration references.
 - [x] Add an isolated direct LZX diagnostic harness using external libmspack source (regular/DELTA modes, configurable zero padding, output CRC/size, input-consumption and Intel/E8 reporting); no third-party source vendored.
 - [x] Run the direct libmspack harness against both multi-block samples: reset interval 0 produces exact lengths but wrong CRCs; 16-frame reset fails at 512 KiB with invalid-reset warnings. Padding and reset-interval hypotheses are ruled out for this decoder configuration.
 - [x] Correct the LZX experiment model after inspecting QuickBMS's non-Windows callback: add an input mode that parses original XMem block headers lazily and preserves read boundaries; subsequent CRC tests produced exact output lengths but wrong CRCs, proving read-boundary preservation alone is insufficient.
-- [x] Research the NFS-relevant OpenAssetTools XMem path: one persistent LZX context is called once per XMem block, with a fresh bit-reader per call; identify the missing per-block bit-reader boundary in the current libmspack harness and the five-byte extended-block suffix.
-- [ ] Implement per-XMem-block bit-reader reset while preserving the LZX history/state, handle extended-block suffixes exactly, and verify both known BFF CRC32 values.
-- [ ] Select a decoder/API and integration route after reviewing LGPL/GPL constraints; verify exact BFF CRC32 on both samples.
+- [x] Research the NFS-relevant OpenAssetTools XMem path: one persistent LZX context is called once per XMem block, with a fresh bit-reader per call; identify the five-byte extended-block suffix.
+- [x] Add an offline XMem/LZX validator using the MIT-licensed go-lzx ChunkDecoder, strict framing checks, extended-suffix skipping, and synthetic cross-XMem-chunk state tests.
+- [ ] Run the new validator against Alpental and Cobra; require exact BFF CRC32 matches before approving decoder compatibility.
+- [ ] Select and validate an Android-compatible decoder/API integration route; do not assume the Go diagnostic tool itself is the Android runtime solution.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
@@ -82,6 +83,6 @@ The PC version is the **primary source/reference**. The Android ARM64 device is 
 
 ## CI policy
 
-- Scaffold checks, Android APK builds, and standalone NDK builds use separate concurrency groups.
+- Scaffold checks, APK builds, standalone NDK builds, and XMem decoder tests use separate workflows/concurrency groups.
 - Workflows download a GitHub API source tarball rather than using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed with an SHA-1/SHA-256 algorithm mismatch.
 - Keep installers, game executables, copyrighted assets, activation material, and user data out of Git and CI artifacts.

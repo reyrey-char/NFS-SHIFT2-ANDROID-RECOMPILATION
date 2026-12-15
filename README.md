@@ -26,13 +26,14 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 
 ## Repository layout
 
-- `.github/workflows/` — scaffold checks, Android NDK probe, and Android APK build CI.
+- `.github/workflows/` — scaffold checks, Android NDK probe, Android APK build, and isolated XMem decoder tests.
 - `android/native/` — minimal CMake native compile/link probe and JNI bridge.
 - `app/` — Java Android diagnostic shell, restricted to ARM64.
 - Gradle root files — reproducible Android application build configuration.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
 - `scripts/inspect_pe.py` — local metadata-only PE executable/import inventory tool.
 - `scripts/inspect_bff.py` — local BFF signature inventory; does not parse or extract archive contents.
+- `tools/xmemlzx/` — offline chunk-aware XMem/LZX validator (MIT decoder dependency; no game assets included).
 - `src/` — future original project code and compatibility components.
 - `tests/` — synthetic PE parser tests and future tests for project-owned code.
 
@@ -48,7 +49,7 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 
 ## CI workflow isolation
 
-Scaffold checks, APK builds, and standalone NDK builds use separate concurrency groups so a documentation check cannot cancel a native build and vice versa. The workflows download a GitHub API source tarball instead of using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed on the SHA-1/SHA-256 mismatch.
+Scaffold checks, APK builds, standalone NDK builds, and XMem decoder tests use separate concurrency groups so a documentation check cannot cancel a native build and vice versa. The workflows download a GitHub API source tarball instead of using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed on the SHA-1/SHA-256 mismatch.
 
 ## Legal / distribution boundary
 
@@ -56,7 +57,7 @@ Use game data from a copy you are legally entitled to use, subject to local law.
 
 ## Current limitations
 
-The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. None of these workflows analyzes or recompiles the PC game. The exact PC build, PE imports, middleware dependencies, CPU translation strategy, and renderer path remain unknown until the game files are inspected locally.
+The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. The XMem validator has synthetic tests but has not yet been run against the proprietary Alpental and Cobra samples, so its real-world CRC compatibility remains unverified. None of these workflows analyzes or recompiles the PC game. The exact PC build, PE imports, middleware dependencies, CPU translation strategy, and renderer path remain unknown until the game files are inspected locally.
 
 ## Research documents
 
@@ -67,3 +68,4 @@ The scaffold workflow validates repository documents. The Android NDK workflow v
 - [Android platform feasibility and porting gaps](docs/ANDROID_PORTING_GAPS.md)
 - [Android application shell](docs/ANDROID_APP_SHELL.md)
 - [Android Vulkan architecture and GFX milestones](docs/ANDROID_VULKAN_ARCHITECTURE_PLAN.md)
+- [XMem/LZX block-state investigation](docs/XMEM_LZX_BLOCK_STATE.md)

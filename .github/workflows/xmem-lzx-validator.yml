@@ -1,0 +1,56 @@
+name: XMem LZX validator
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "tools/xmemlzx/**"
+      - ".github/workflows/xmem-lzx-validator.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "tools/xmemlzx/**"
+      - ".github/workflows/xmem-lzx-validator.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: xmem-lzx-validator-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test chunk-aware XMem decoder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source snapshot (SHA-256 Git repository compatible)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: tools/xmemlzx/go.sum
+      - name: Check formatting
+        working-directory: tools/xmemlzx
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l *.go)"
+      - name: Run unit and cross-chunk tests
+        working-directory: tools/xmemlzx
+        run: |
+          set -euo pipefail
+          go test -mod=readonly -v ./...
+          go vet -mod=readonly ./...
+          go build -mod=readonly -o "${RUNNER_TEMP}/xmemlzx" .
+          "${RUNNER_TEMP}/xmemlzx" -h >/dev/null

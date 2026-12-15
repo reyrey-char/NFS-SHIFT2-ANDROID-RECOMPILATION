@@ -1,12 +1,12 @@
 # XMem/LZX block-state investigation
 
-**Status:** source-level diagnosis established; implementation and BFF CRC validation still pending.
+**Status:** an independent MIT-licensed chunk-decoder candidate is now wired into a diagnostic tool; validation against the two real BFF CRCs is still pending.
 
 ## Executive finding
 
 The existing diagnostic harness preserves XMem compressed-payload read boundaries, but it still presents all payloads to libmspack as one continuous LZX bitstream. That is not equivalent to the per-XMem-block decoder lifecycle used by the NFS/Shift-family reference implementation inspected here.
 
-The strongest current explanation for the exact-size / wrong-CRC result is therefore **bit-reader state crossing XMem block boundaries**. This is a source-backed diagnosis, not yet a proven CRC fix; the next implementation must be validated against both known BFF CRCs before it is accepted.
+The strongest explanation for the exact-size / wrong-CRC result is **bit-reader state crossing XMem block boundaries**. This is source-backed, but the final proof remains matching the known BFF CRCs with a decoder that starts a fresh bit-reader for each XMem block while retaining the LZX context.
 
 ## Evidence
 
@@ -21,78 +21,96 @@ Reference: [nfsshift.bms](https://github.com/ermo/s2u_ucp/blob/master/nfsshift.b
 The OpenAssetTools XMem decoder parses:
 - short header: two-byte big-endian compressed size; output size is 0x8000;
 - extended header: `FF`, two-byte big-endian output size, then two-byte big-endian compressed size;
-- after an extended block's compressed payload, it skips a five-byte suffix (the source itself notes that the reason is not fully understood).
+- after an extended block's compressed payload, it skips a five-byte suffix.
 
-It validates compressed and output bounds before calling the LZX routine.
+It rejects zero-sized compressed/output blocks and verifies that both the payload and extended suffix fit in the remaining input.
 
 Reference: [OpenAssetTools XMemDecompress.cpp](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/src/XMemCompress/XMemDecompress.cpp).
 
-The supplied Alpental and Cobra samples each have one final extended block and five trailing zero bytes. The current harness consumes only two of those five bytes as a zero-length short-header terminator, leaving three bytes unconsumed. This does not explain the current CRC mismatch by itself because it occurs after the final payload, but it confirms that the framing implementation is not yet exact.
+The supplied Alpental and Cobra samples each have one final extended block and five trailing zero bytes. The old harness interpreted the first two suffix bytes as a zero-length short-header terminator and left three bytes unconsumed. The new parser skips the complete suffix explicitly.
 
-### 3. Decoder lifecycle is the key difference
+### 3. Decoder lifecycle
 
-OpenAssetTools creates one LZX state for the XMem context, then invokes its block decoder separately for every XMem block. Its LZX routine initializes a fresh bit buffer at the start of each invocation while retaining the context's LZX history/state between invocations (window, recent offsets, current LZX block/tree state and Intel transform state).
+OpenAssetTools creates one LZX context for the XMem entry, then invokes its block decoder separately for every XMem block. Each invocation creates a fresh bit-reader while retaining the LZX context and its history/state.
 
 References:
 - [OpenAssetTools XMemDecompress.cpp](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/src/XMemCompress/XMemDecompress.cpp)
 - [OpenAssetTools LZX implementation](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/thirdparty/lzx/lzx.c)
 
-By contrast, the current harness calls `lzxd_decompress()` once for the entire declared output. The libmspack bit-reader stores and restores `bit_buffer` and `bits_left` across input refills. Returning a short read at an XMem boundary preserves the byte boundary, but it does **not** discard the old block's residual bits. Thus the current `xmem-blocks` mode is not a per-block bitstream reset.
+The previous libmspack harness called `lzxd_decompress()` once for the entire declared output. Its bit-reader carries residual bits across input refills. Preserving byte-read boundaries in the callback therefore did not create a new bitstream at each XMem boundary.
 
-This explains why:
-- all 33 / 42 block headers can be parsed;
-- declared output totals can match exactly;
-- the decoder can report success and emit the expected byte count;
-- the byte contents can nevertheless differ from the reference output.
+### 4. Independent decoder candidate
 
-### 4. Why reset interval 1 is not the fix
+The project now has an offline validator under `tools/xmemlzx/`. It uses the published MIT module [kentalee/go-lzx v1.0.0](https://github.com/kentalee/go-lzx/tree/v1.0.0), specifically its stateful `ChunkDecoder` API.
 
-Do not run the previously suggested `--reset-interval 1` experiment.
+The module API is designed for a single LZX stream supplied as independent container chunks:
+- a new bitstream is bound for each `DecodeTo` call;
+- the active LZX block reader is rebound to the new chunk;
+- the sliding history window, repeated offsets, Huffman delta tables, pending block state and stream counters remain in the decoder context;
+- two virtual zero bytes are supplied for final bit reads;
+- Intel E8 translation is disabled explicitly for this raw XMem validation path.
 
-In libmspack, reset intervals are LZX-frame resets, not the XMem per-block bit-reader boundary described above. The reset path calls `lzxd_reset_state()`, which resets recent offsets, header state, current LZX block state and Huffman code lengths. That is broader than clearing only the bit reader, so it is not semantically equivalent to the reference XMem block call pattern.
+This is a promising match for the observed OpenAssetTools lifecycle. It is not yet considered compatible with the game's XMem streams until both real sample CRCs match.
+
+The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each payload with one persistent `ChunkDecoder`. The dependency is pinned in `go.mod` and `go.sum`; no third-party source is vendored.
+
+### 5. Synthetic coverage
+
+The validator tests cover:
+- short and extended XMem headers;
+- mandatory extended suffix handling;
+- malformed/truncated headers, payloads, and suffixes;
+- a synthetic uncompressed LZX block split across two independently framed XMem chunks, verifying that the active LZX block/output state survives while the bit-reader is rebound.
+
+The synthetic test is a lifecycle check, not proof of compatibility with the real compressed samples or all compressed Huffman block variants.
+
+## Current measured baseline
+
+| Sample | XMem blocks | Declared output total | Actual output | Current libmspack CRC | BFF CRC |
+|---|---:|---:|---:|---|---|
+| Alpental SGB | 33 | 1,061,564 | 1,061,564 | `1522755a` | `cbcbbd42` |
+| Cobra 427 FSB | 42 | 1,371,328 | 1,371,328 | `666d4daf` | `6529a98d` |
+
+The baseline was obtained with window bits 17, reset interval 0, XMem-aware input framing, 16 zero padding bytes, and both 256 KiB and 512 KiB libmspack input buffers. Both buffer sizes produced identical output CRCs.
+
+## Run the independent validator
+
+From the repository root:
+
+```sh
+cd tools/xmemlzx
+go test ./...
+go build -o xmemlzx .
+./xmemlzx -in "$HOME/storage/downloads/NFSSHIFT2U/cobra-427.fsb.xmem" \
+  -out "$HOME/storage/downloads/NFSSHIFT2U/cobra-427.fsb" \
+  -expected-size 1371328 -expected-crc32 6529a98d
+```
+
+For Alpental, use expected size `1061564` and CRC32 `cbcbbd42`.
+
+Do not commit input/output game assets. A zero exit status with `crc_match=true` is required before marking the decoder compatible. If the decoder fails or the CRC differs, preserve the log and investigate rather than adjusting expected values.
+
+## Why reset interval 1 is not the fix
+
+Do not use libmspack `--reset-interval 1` as a substitute for the per-XMem bit-reader boundary.
+
+In libmspack, reset intervals are LZX-frame resets, not XMem per-block bit-reader resets. The reset path clears recent offsets, header state, current LZX block state and Huffman code lengths. That is broader than the behavior described by the reference XMem call pattern.
 
 References:
 - [libmspack lzxd.c](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/lzxd.c)
 - [libmspack lzx.h](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/lzx.h)
 - [libmspack readbits.h](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/readbits.h)
 
-The 256 KiB versus 512 KiB input-buffer tests were also correctly uninformative: they do not change the bit-reader lifecycle.
+## Licensing and integration boundary
 
-## Current measured baseline
+- `go-lzx` is MIT-licensed and is used as a pinned external Go module; its source is not copied into this repository.
+- The OpenAssetTools LZX implementation inspected above identifies as modified Wine/cabextract code under GPL-2.0-or-later. It remains a behavioral reference only.
+- libmspack is LGPL-2.1, and the `lzxd_*` API used by the harness is internal/unstable rather than the public `mspack.h` API.
+- The Go validator is an offline diagnostic tool. It is not yet an Android runtime decoder or a decision to add Go to the Android app.
 
-| Sample | XMem blocks | Declared output total | Actual output | Current CRC | BFF CRC |
-|---|---:|---:|---:|---|---|
-| Alpental SGB | 33 | 1,061,564 | 1,061,564 | `1522755a` | `cbcbbd42` |
-| Cobra 427 FSB | 42 | 1,371,328 | 1,371,328 | `666d4daf` | `6529a98d` |
+## What remains unproven
 
-The results above were obtained with window bits 17, reset interval 0, input framing `xmem-blocks`, 16 zero padding bytes, and both 256 KiB and 512 KiB input buffers. Both buffer sizes produced identical output CRCs.
-
-## Implementation direction
-
-The next decoder adapter must:
-
-1. Parse every XMem block into an explicit record: compressed payload offset/length, declared output length, and any post-payload suffix.
-2. Create one LZX context per XMem entry.
-3. Start a fresh bit-reader at each XMem block boundary while preserving the LZX context state required across blocks.
-4. Enforce exact per-block input/output bounds and verify the final total against the BFF metadata.
-5. Handle the five-byte extended-block suffix explicitly rather than treating part of it as a zero-length terminator.
-6. Verify both known BFF CRC32 values before marking the decoder compatible.
-
-Do not emulate this with libmspack `reset_interval=1`: that resets too much state. A narrowly scoped libmspack adaptation may be possible, but its internal `lzxd_*` interface is not the stable public API. Review the LGPL terms and the library's additional source-inclusion conditions before selecting that integration route.
-
-## Alternative implementation and licensing notes
-
-The OpenAssetTools LZX implementation inspected above identifies itself as modified Wine/cabextract code under GPL-2.0-or-later. It is useful as a behavioral reference, but its source must not be copied into this project without an explicit compatible licensing decision.
-
-Reference: [OpenAssetTools LZX source](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/thirdparty/lzx/lzx.c).
-
-Xenia has a BSD-licensed wrapper around libmspack, but the wrapper shown in its source handles a single LZX stream and does not establish the required XMem per-block bit-reader lifecycle. It is not, by itself, a solution to this mismatch.
-
-Reference: [Xenia lzx.cc](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/cpu/lzx.cc).
-
-## What is not established yet
-
-- The per-block bit-reader lifecycle is the strongest source-backed root-cause hypothesis, but the project has not yet implemented it or reproduced the target CRCs.
-- The precise reason for the five-byte extended-block suffix remains undocumented in the inspected source.
-- No proprietary game data or extracted payloads are included in this repository.
-- No runtime/Android integration decision has been made.
+- Whether `go-lzx` decodes the exact XMem variant used by these NFS Shift 2 BFF entries.
+- Whether its LZX block/tree handling matches every stream shape in the target archives.
+- Whether the five-byte suffix is always zero-valued; the reference parser skips it without interpreting its contents.
+- Exact CRC32 matches for Alpental and Cobra.
