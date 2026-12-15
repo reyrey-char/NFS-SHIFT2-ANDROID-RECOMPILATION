@@ -37,8 +37,16 @@ jobs:
           test -s docs/ANDROID_PORTING_GAPS.md
           test -s android/native/CMakeLists.txt
           test -s android/native/probe.cpp
+          test -s settings.gradle
+          test -s build.gradle
+          test -s app/build.gradle
+          test -s app/src/main/AndroidManifest.xml
+          test -s app/src/main/java/org/nfs2/probe/MainActivity.java
+          test -s docs/ANDROID_APP_SHELL.md
+          test -s .github/workflows/android-app.yml
           test -s .github/workflows/android-ndk-probe.yml
           grep -q "Status: preparation / research scaffold" README.md
           grep -q "Need for Speed: Shift 2 Unleashed" docs/TECHNICAL_RESEARCH.md
           grep -q "NDK r27c" README.md
+          grep -q "Android application shell" README.md
           echo "Research scaffold and Android NDK probe sources are present. This job does not build the game or an APK."
