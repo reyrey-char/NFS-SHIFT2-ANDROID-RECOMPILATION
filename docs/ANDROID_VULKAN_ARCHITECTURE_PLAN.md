@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document translates the GTA V Android library observations into a conservative implementation plan for the NFS Shift 2 Xbox 360 recompilation project. GTA V binaries are reference material only; they are not runtime dependencies.
+This document defines a conservative Android Vulkan path for the NFS Shift 2 Xbox 360 recompilation project. It is based on Android platform interfaces and project-owned diagnostic code; no third-party game APK libraries are runtime dependencies.
 
 ## Three distinct graphics components
 
@@ -11,13 +11,6 @@ This document translates the GTA V Android library observations into a conservat
 3. **GPU Vulkan driver** — supplied by the device's GPU vendor and integrated into the Android system image. It performs hardware-specific work.
 
 Do not confuse a game's Vulkan wrapper or a compatibility library with the actual GPU driver. Do not package or replace Android's system Vulkan loader or vendor driver with a library extracted from GTA V.
-
-## Interpreting the GTA V archive conservatively
-
-- Vulkan symbols in `libgtav.so` and `libgt61.so` are evidence of Vulkan API usage, not proof of the exact renderer architecture or a reusable renderer.
-- `libfzvulkan.so` remains a candidate game-side Vulkan integration, dispatch, or helper library. Its precise role is not established without ELF dependency and symbol-table analysis.
-- `libd4ext.so` contains strings that suggest compatibility/shader handling. Treat these as investigation leads, not verified behavior or proven performance optimizations.
-- Hook libraries may intercept loading, allocation, or file access. They should not be transplanted into NFS Shift 2 without a demonstrated need and a complete compatibility review.
 
 ## Proposed NFS Android graphics milestones
 
@@ -33,6 +26,10 @@ Use the Android NDK Vulkan headers and link against the platform Vulkan library.
 - Query `VkPhysicalDeviceProperties`, `VkPhysicalDeviceFeatures`, memory heaps/types, queue families, and device extensions.
 - Log vendor ID, device ID, driver version, API version, and device name.
 - Never assume an Adreno GPU; support device discovery generically.
+
+Current implementation: the native probe queries the loader API version, creates a Vulkan instance, enumerates physical devices, reports device/vendor/API/driver information, and checks for a graphics queue family. CI build validation and a real-device runtime check are separate gates.
+
+Remaining GFX-0 work: enumerate instance/device extensions, query relevant features, memory properties and limits, detect a present-capable queue, and test the report on physical Android devices.
 
 Acceptance: CI builds the ARM64 native library, and a real Android device produces a readable capability report without crashing.
 
@@ -88,9 +85,8 @@ A working Vulkan probe or clear-color test does not mean the Xbox 360 game rende
 ## Current project constraints
 
 - The project currently has an Android diagnostic shell, not a completed Vulkan renderer.
-- The current probe checks coarse Vulkan feature availability only; GFX-0 still needs native Vulkan instance/device enumeration.
+- The current probe performs Vulkan loader, instance, physical-device, and graphics-queue discovery; it does not yet enumerate extensions, memory properties, feature sets, or presentation support.
 - No NFS Shift 2 Xbox 360 ISO/XEX is available in the project yet. Therefore game-specific renderer integration cannot responsibly begin.
-- The GTA V archive is a reference sample and must not be added to the APK or public repository as a runtime dependency.
 
 ## References
 
