@@ -247,6 +247,7 @@ static void usage(const char *program)
         "  --reset-interval N       LZX reset interval in frames (default: 0)\n"
         "  --input-buffer N         Decoder input buffer bytes (default: 262144)\n"
         "  --mode regular|delta     LZX stream mode (default: regular)\n"
+        "  --input-framing raw|xmem-blocks  Preserve XMem block headers (default: raw)\n"
         "  --extra-zero-padding N   Append N zero bytes to decoder input (default: 0)\n",
         program);
 }
@@ -390,12 +391,16 @@ int main(int argc, char **argv)
 
     printf("decoder=libmspack-lzxd\n");
     printf("mode=%s\n", mode);
+    printf("input_framing=%s\n", input_framing);
     printf("window_bits=%" PRIu64 "\n", window_bits);
     printf("reset_interval=%" PRIu64 "\n", reset_interval);
     printf("input_buffer=%" PRIu64 "\n", input_buffer);
     printf("source_input_size=%zu\n", input_size);
     printf("extra_zero_padding=%" PRIu64 "\n", extra_padding);
     printf("input_bytes_read=%zu\n", input_file.bytes_read);
+    printf("source_bytes_consumed=%zu\n", input_file.source_bytes_consumed);
+    printf("xmem_blocks_read=%zu\n", input_file.blocks_read);
+    printf("framing_error=%d\n", input_file.framing_error);
     printf("input_bytes_supplied=%zu\n", supplied_input_size);
     printf("expected_output_size=%" PRIu64 "\n", expected_size);
     printf("actual_output_size=%zu\n", output_file.output_pos);
