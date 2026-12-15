@@ -158,54 +158,54 @@ Both reports explicitly retain `decompressed=false` and `crc_verified=false`. Th
 
 ## Independent raw BFF/XMem LZX wrapper reference
 
-The MIT-licensed [UEViewer](https://github.com/gildor2/UEViewer) contains an independent Xbox 360 LZX path in \`Unreal/UnCoreCompression.cpp\` (the non-XDK branch):
-- Its input callback recognizes the same two candidate block forms: a five-byte \`0xFF\` header with output and compressed sizes, or a two-byte big-endian compressed size for a 32 KiB output block.
-- It presents the framed blocks as one input stream to a single \`lzxd_stream\`.
+The MIT-licensed [UEViewer](https://github.com/gildor2/UEViewer) contains an independent Xbox 360 LZX path in `Unreal/UnCoreCompression.cpp` (the non-XDK branch):
+- Its input callback recognizes the same two candidate block forms: a five-byte `0xFF` header with output and compressed sizes, or a two-byte big-endian compressed size for a 32 KiB output block.
+- It presents the framed blocks as one input stream to a single `lzxd_stream`.
 - It initializes that state once per compressed entry with window bits 17, reset interval 0, a 256 KiB input buffer, and the known total output length, then calls the decoder once for the full output.
 
-This is the closest independent source match so far for the raw BFF TYPE=2 block layout and supports testing a continuous stateful LZX stream across blocks. It is still not proof that Shift 2 uses byte-for-byte CAB LZX semantics. UEViewer's wrapper is MIT, but its decoder path calls libmspack's internal \`lzxd_*\` interface; no source was copied, and the libmspack public-API/license restriction above still applies.
+This is the closest independent source match so far for the raw BFF TYPE=2 block layout and supports testing a continuous stateful LZX stream across blocks. It is still not proof that Shift 2 uses byte-for-byte CAB LZX semantics. UEViewer's wrapper is MIT, but its decoder path calls libmspack's internal `lzxd_*` interface; no source was copied, and the libmspack public-API/license restriction above still applies.
 
-By contrast, the Unleashed Recomp Android \`x_decompress.cpp\` utility expects an outer Xbox XCompress header (\`0xFF512EE\`) and creates a fresh LZX state for each compressed block. That is a different outer container and should not be treated as evidence that Shift 2 BFF blocks reset independently. Keep per-block reset as a fallback hypothesis only if the continuous-state test fails.
+By contrast, the Unleashed Recomp Android `x_decompress.cpp` utility expects an outer Xbox XCompress header (`0xFF512EE`) and creates a fresh LZX state for each compressed block. That is a different outer container and should not be treated as evidence that Shift 2 BFF blocks reset independently. Keep per-block reset as a fallback hypothesis only if the continuous-state test fails.
 
 ## Public-API decoder experiment: synthetic CAB adapter
 
-The Microsoft Cabinet format provides a way to exercise libmspack through its documented public CAB decompressor instead of calling internal \`lzxd_*\` functions directly. A CAB folder identifies LZX compression and its window size; each \`CFDATA\` record carries compressed and uncompressed lengths. The official MS-CAB specification permits a zero checksum when no checksum is supplied.
+The Microsoft Cabinet format provides a way to exercise libmspack through its documented public CAB decompressor instead of calling internal `lzxd_*` functions directly. A CAB folder identifies LZX compression and its window size; each `CFDATA` record carries compressed and uncompressed lengths. The official MS-CAB specification permits a zero checksum when no checksum is supplied.
 
-Added \`scripts/wrap_xmem_as_cab.py\`. It creates a synthetic one-file CAB:
-- maps the candidate XMem block payloads to one CAB \`CFDATA\` record each;
-- sets LZX window bits to 17 by default (\`typeCompress = 0x1103\`);
-- appends the original trailing bytes to the final \`CFDATA\`;
-- optionally adds further zero padding with \`--extra-zero-padding\`;
+Added `scripts/wrap_xmem_as_cab.py`. It creates a synthetic one-file CAB:
+- maps the candidate XMem block payloads to one CAB `CFDATA` record each;
+- sets LZX window bits to 17 by default (`typeCompress = 0x1103`);
+- appends the original trailing bytes to the final `CFDATA`;
+- optionally adds further zero padding with `--extra-zero-padding`;
 - checks the CAB 16-bit per-block size limits and emits a SHA-256 report.
 
 This is only a format adapter. It does not decode data and does not prove that the XMem stream is compatible with CAB LZX. The adapter has been run on both user-provided payloads:
 
 | Entry | CAB size | CFDATA blocks | CAB SHA-256 |
 |---|---:|---:|---|
-| Alpental SGB | 212,999 B | 33 | \`14b571b6772c82fd22bc597cc9c3602051fcbc70f0062f1c5218f762d640d97c\` |
-| Cobra 427 FSB | 1,010,499 B | 42 | \`b436911b2ef8d65b19ab8630275b414acc4e27e3b62adb17e9f855119a310e5b\` |
+| Alpental SGB | 212,999 B | 33 | `14b571b6772c82fd22bc597cc9c3602051fcbc70f0062f1c5218f762d640d97c` |
+| Cobra 427 FSB | 1,010,499 B | 42 | `b436911b2ef8d65b19ab8630275b414acc4e27e3b62adb17e9f855119a310e5b` |
 
 No output has been decompressed and neither BFF CRC has been checked. The generated CABs are local test artifacts and are not committed.
 
 ### On-device test procedure
 
-Termux currently packages \`cabextract\`. After pulling the repository update, run:
+Termux currently packages `cabextract`. After pulling the repository update, run:
 
-\`\`\`bash
+```bash
 pkg install cabextract
 
 cd ~/NFS-SHIFT2-ANDROID-RECOMPILATION
 
-python scripts/wrap_xmem_as_cab.py \\
-  "$HOME/storage/downloads/NFSSHIFT2U/alpental-sgb.xmem" \\
-  --expected-size 1061564 \\
+python scripts/wrap_xmem_as_cab.py \
+  "$HOME/storage/downloads/NFSSHIFT2U/alpental-sgb.xmem" \
+  --expected-size 1061564 \
   --output "$HOME/storage/downloads/NFSSHIFT2U/alpental-sgb-test.cab"
 
 mkdir -p "$HOME/storage/downloads/NFSSHIFT2U/alpental-cab-out"
-cabextract -d "$HOME/storage/downloads/NFSSHIFT2U/alpental-cab-out" \\
+cabextract -d "$HOME/storage/downloads/NFSSHIFT2U/alpental-cab-out" \
   "$HOME/storage/downloads/NFSSHIFT2U/alpental-sgb-test.cab"
 
 python -c 'from pathlib import Path; import zlib; p=(Path.home() / "storage/downloads/NFSSHIFT2U/alpental-cab-out/payload.bin").read_bytes(); print("size=",len(p),"crc32=",f"{zlib.crc32(p)&0xffffffff:08x}")'
-\`\`\`
+```
 
-A correct Alpental result must be exactly 1,061,564 bytes with CRC32 \`cbcbbd42\`. Repeat for Cobra using expected size 1,371,328 and CRC32 \`6529a98d\`. If the first CAB attempt fails, preserve its error output; a second controlled attempt can add 16 more zero bytes with \`--extra-zero-padding 16\`. A CAB parse error, decoder error, size mismatch, or CRC mismatch must be reported as a failed compatibility test, not silently treated as a framing failure.
+A correct Alpental result must be exactly 1,061,564 bytes with CRC32 `cbcbbd42`. Repeat for Cobra using expected size 1,371,328 and CRC32 `6529a98d`. If the first CAB attempt fails, preserve its error output; a second controlled attempt can add 16 more zero bytes with `--extra-zero-padding 16`. A CAB parse error, decoder error, size mismatch, or CRC mismatch must be reported as a failed compatibility test, not silently treated as a framing failure.
