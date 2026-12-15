@@ -29,7 +29,7 @@ The report does not contain executable bytes, section contents, game assets, act
 ## Limitations
 
 - This is a first-pass PE header/import-table reader, not a disassembler or dependency tracer.
-- Dynamically loaded DLLs, exports, relocations, TLS callbacks, packed code, and runtime-loaded middleware are not yet inventoried. Delay-load descriptors using both RVA-based and legacy VA-based fields are recognized, but unusual or malformed descriptors may be rejected.
+- Dynamically loaded DLLs, TLS callbacks, packed code, and runtime-loaded middleware are not yet inventoried. Export names/ordinals and base-relocation block/type counts are inventoried, but relocation targets are not resolved. Delay-load descriptors using both RVA-based and legacy VA-based fields are recognized, but unusual or malformed descriptors may be rejected.
 - An import list does not prove that every imported API is exercised during gameplay.
 - The parser is defensive but should not be treated as a security boundary for hostile files.
 - It does not unpack BFF archives or extract game content.
