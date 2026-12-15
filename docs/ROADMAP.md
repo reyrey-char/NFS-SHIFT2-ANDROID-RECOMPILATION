@@ -31,7 +31,8 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Audit CHMLib/vgmstream and Xenia LZX candidates, including API and license constraints; no candidate approved for integration yet.
 - [x] Confirm QuickBMS uses Microsoft's XMem API on Windows and delegates to libmspack LZX on non-Windows; identify window-17 / reset-interval-0 direct-stream configuration references.
 - [x] Add an isolated direct LZX diagnostic harness using external libmspack source (regular/DELTA modes, configurable zero padding, output CRC/size, input-consumption and Intel/E8 reporting); no third-party source vendored.
-- [ ] Build and run the harness against both multi-block samples; verify exact output lengths and BFF CRC32, then isolate E8 behavior if needed.
+- [x] Run the direct libmspack harness against both multi-block samples: reset interval 0 produces exact lengths but wrong CRCs; 16-frame reset fails at 512 KiB with invalid-reset warnings. Padding and reset-interval hypotheses are ruled out for this decoder configuration.
+- [ ] Identify a decoder/API that matches Microsoft's PC XMem default codec and verify exact BFF CRC32 on both samples.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
