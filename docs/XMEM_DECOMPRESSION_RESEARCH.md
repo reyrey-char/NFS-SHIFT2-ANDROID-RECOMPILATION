@@ -365,3 +365,38 @@ Controlled variants:
 libmspack's `reset_interval` resets the LZX decoder state at a frame boundary and warns if an LZX block still has bytes remaining. A 16-frame reset therefore cannot be assumed equivalent to an XMem 512 KiB compression partition. In these samples the reset warning and early termination show that this parameter is not a valid way to model the partition clue.
 
 Do not spend further cycles on extra zero padding or reset interval 16 with this flattened-stream harness. The next investigation should compare the actual Microsoft PC XMem default-codec contract and a known-compatible implementation, including how XMem partitions/chunks are fed and how decoder state is managed. Keep the current harness diagnostic-only; do not integrate libmspack's internal API into Android runtime. Require exact output length **and** target BFF CRC32 for both samples before accepting a decoder path.
+
+
+## Critical correction: preserve XMem block boundaries in the decoder callback
+
+A source-level inspection of QuickBMS `src/compression/unmspack.c` shows that its non-Windows `appDecompressLZX_read()` callback does **not** expose the entire compressed payload as one flat byte stream. When the current XMem block is exhausted, the callback parses the next block header and limits each read to the compressed bytes remaining in that block:
+
+- If the next byte is `0xFF`, it consumes a 5-byte header: 16-bit big-endian uncompressed block size, then 16-bit big-endian compressed block size.
+- Otherwise it consumes a 2-byte big-endian compressed block size; the corresponding output block is conventionally 32 KiB.
+- It returns bytes from only the current compressed block for that read call, then parses the next header when that block is exhausted.
+
+This means the earlier `prepare_xmem_lzx_stream.py` + flat-input harness experiment changed more than just header removal: it also removed read-boundary behavior. The resulting CRC mismatch cannot be treated as a definitive rejection of libmspack's LZX algorithm.
+
+The same QuickBMS wrapper calls:
+
+```c
+lzxd_init(&lzxSys, &src, &dst, WindowSize, 0,
+          CompressionPartitionSize, UncompressedSize, 0);
+```
+
+Here the third numeric decoder argument after `WindowSize` is libmspack's **input buffer size**, not its reset interval. In the generic fallback, a zero/nonpositive `CompressionPartitionSize` is replaced with 256 KiB. The 512 KiB value mentioned in some other format references is not evidence that `reset_interval=16` should be used.
+
+The project harness now has an additional `--input-framing xmem-blocks` mode. It reads the original extracted TYPE=2 payload, parses block headers lazily in the mspack read callback, and preserves block boundaries. The existing `raw` mode remains available for comparison. The next user-side test must use the original `.xmem` files, not the prepared `.lzx` files:
+
+```sh
+build/xmem_lzx_harness \
+  --input "$HOME/storage/downloads/NFSSHIFT2U/alpental-sgb.xmem" \
+  --output "$HOME/storage/downloads/NFSSHIFT2U/alpental-framed.bin" \
+  --expected-size 1061564 \
+  --window-bits 17 --reset-interval 0 --input-buffer 262144 \
+  --mode regular --input-framing xmem-blocks --extra-zero-padding 16
+```
+
+Repeat for Cobra with its original `.xmem` input and expected size 1,371,328. Compare both CRCs to the BFF targets. Also run a no-extra-padding variant if the 16-byte-padding run fails. Preserve all previous outputs.
+
+Primary source inspected: [QuickBMS unmspack.c](https://github.com/littlebigbug/quickbms/blob/master/src/compression/unmspack.c) (`appDecompressLZX_read`, `appDecompressLZX`) and [QuickBMS unz.c](https://github.com/littlebigbug/quickbms/blob/master/src/unz.c) (`unxmemlzx`). QuickBMS is GPL-2.0; this project uses only the observed format/behavior as a reference and does not copy its source code.
