@@ -317,6 +317,7 @@ Added project-owned glue:
 Build on Termux or Linux (requires a C compiler and Git):
 ```sh
 git clone https://github.com/kyz/libmspack.git "$HOME/libmspack"
+git -C "$HOME/libmspack" checkout 4df0e3d2ba6557ff54574a7182888f8546815315
 export LIBMSPACK_SRC="$HOME/libmspack"
 bash scripts/build_xmem_lzx_harness.sh
 ```
