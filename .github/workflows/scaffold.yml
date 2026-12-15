@@ -49,6 +49,8 @@ jobs:
           test -s app/src/main/java/org/nfs2/probe/MainActivity.java
           test -s docs/ANDROID_APP_SHELL.md
           test -s docs/LOCAL_PC_ANALYSIS.md
+          test -s docs/BFF_V3_STRUCTURAL_ANALYSIS.md
+          test -s docs/XMEM_DECOMPRESSION_RESEARCH.md
           test -s scripts/inspect_pe.py
           test -s tests/test_inspect_pe.py
           test -s scripts/inspect_bff.py
