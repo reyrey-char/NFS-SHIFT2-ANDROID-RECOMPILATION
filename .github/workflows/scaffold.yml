@@ -7,11 +7,10 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
-# Every serialized workflow in this repository must use this same group.
-# GitHub allows one running run plus up to 100 pending runs for queue: max.
+# Keep only the latest scaffold validation for this branch.
 concurrency:
-  group: nfs-shift2-xbox360-android
-  queue: max
+  group: scaffold-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
