@@ -72,6 +72,11 @@ func parseXMemBlocks(data []byte) ([]xmemBlock, error) {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	// Some launchers may include argv[0] in the argument slice.
+	// Strip it only when it exactly matches this process executable.
+	if len(args) > 0 && args[0] == os.Args[0] {
+		args = args[1:]
+	}
 	flags := flag.NewFlagSet("xmemlzx", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	inputPath := flags.String("in", "", "input raw XMem stream")
