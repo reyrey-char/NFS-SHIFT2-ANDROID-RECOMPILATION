@@ -1,0 +1,41 @@
+# Local PC executable reconnaissance
+
+This first tool provides a reproducible, metadata-only inventory for a legally obtained local PC installation. It is deliberately independent of Android and does not execute the game.
+
+## Requirements
+
+- Python 3.10 or newer.
+- A PC game installation obtained lawfully.
+- Keep the installation outside this Git repository.
+
+## Run
+
+From the repository root:
+
+```bash
+python3 scripts/inspect_pe.py "/path/to/Shift 2 installation" --output shift2-pe-report.json
+```
+
+On Windows PowerShell:
+
+```powershell
+py -3 scripts/inspect_pe.py "C:\Games\Shift 2" --output shift2-pe-report.json
+```
+
+The scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata, and imported DLL/function names.
+
+The report does not contain executable bytes, section contents, game assets, activation data, or extracted archives. Review the report before sharing it; paths may disclose local usernames or directory names. Keep the report local unless you intentionally remove private path information.
+
+## Limitations
+
+- This is a first-pass PE header/import-table reader, not a disassembler or dependency tracer.
+- Delay-load imports, dynamically loaded DLLs, exports, relocations, TLS callbacks, packed code, and runtime-loaded middleware are not yet inventoried.
+- An import list does not prove that every imported API is exercised during gameplay.
+- The parser is defensive but should not be treated as a security boundary for hostile files.
+- It does not unpack BFF archives or extract game content.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
