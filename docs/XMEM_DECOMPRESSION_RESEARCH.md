@@ -339,5 +339,29 @@ Run controlled variants without overwriting previous outputs:
 
 The harness reports decoder return code, actual/expected output length, output CRC32, input bytes read/supplied, Intel header/filesize, whether the E8 symbol was seen, and whether Intel transform conditions were eligible. The current harness observes E8 state; it does not disable or patch the E8 transform. A successful decoder return is not sufficient: require exact output size and BFF CRC32 (`cbcbbd42` for Alpental SGB; `6529a98d` for Cobra 427 FSB).
 
-The harness has not yet been run against the user's private samples. It is not part of Android runtime and does not establish XMem compatibility until both sample CRC gates pass.
+The harness has been run against the user's private Alpental SGB and Cobra 427 FSB samples. With window 17, reset interval 0, and a 256 KiB input buffer, both runs return `MSPACK_ERR_OK`, consume the complete prepared stream, decode all frames, and produce the exact BFF-declared output length. However, CRC32 values are `1522755a` (Alpental; target `cbcbbd42`) and `666d4daf` (Cobra; target `6529a98d`). Adding 16 zero bytes leaves both outputs and CRCs unchanged. Delta mode fails before producing output. A reset interval of 16 emits `WARNING; invalid reset interval detected during LZX decompression` and stops after 16 frames / 524,288 bytes for both samples (Alpental CRC `ed61a97c`; Cobra CRC `aa98d290`). Therefore neither reset interval 0 nor 16 is a verified match for Microsoft's PC XMem default codec, and the 512 KiB XMem partition clue must not be equated with libmspack's frame reset interval. The harness remains diagnostic-only and is not part of Android runtime.
 
+
+## Direct LZX harness results: first real multi-block validation
+
+The user ran the harness against two private BFF entries after `prepare_xmem_lzx_stream.py` removed the candidate external block-size headers.
+
+| Sample | BFF output size | BFF target CRC32 | libmspack reset 0 size / CRC32 | Result |
+|---|---:|---|---|---|
+| Alpental SGB | 1,061,564 | `cbcbbd42` | 1,061,564 / `1522755a` | Exact length, wrong bytes |
+| Cobra 427 FSB | 1,371,328 | `6529a98d` | 1,371,328 / `666d4daf` | Exact length, wrong bytes |
+
+Both reset-0 runs returned `decode_result=0`, consumed all prepared input, and decoded 33 / 42 frames respectively. This proves only that libmspack accepted the candidate byte stream and emitted the requested amount of output; it does **not** prove that the stream was interpreted with the correct XMem codec semantics.
+
+Controlled variants:
+
+- Appending 16 zero bytes changed neither output CRC nor output size for either sample. Extra padding is not the cause of the CRC mismatch in this test.
+- LZX DELTA mode failed on Alpental before producing output (`decode_result=11`, zero bytes).
+- Reset interval 16 failed on both samples after exactly 16 frames (524,288 output bytes), with `WARNING; invalid reset interval detected during LZX decompression`. Alpental partial CRC32: `ed61a97c`; Cobra partial CRC32: `aa98d290`.
+- The Cobra reset-16 run reported a negative Intel filesize and transform eligibility, but these fields are downstream decoder state after the stream became desynchronized. They are not evidence that Intel E8 processing is the root cause.
+
+### Interpretation and next direction
+
+libmspack's `reset_interval` resets the LZX decoder state at a frame boundary and warns if an LZX block still has bytes remaining. A 16-frame reset therefore cannot be assumed equivalent to an XMem 512 KiB compression partition. In these samples the reset warning and early termination show that this parameter is not a valid way to model the partition clue.
+
+Do not spend further cycles on extra zero padding or reset interval 16 with this flattened-stream harness. The next investigation should compare the actual Microsoft PC XMem default-codec contract and a known-compatible implementation, including how XMem partitions/chunks are fed and how decoder state is managed. Keep the current harness diagnostic-only; do not integrate libmspack's internal API into Android runtime. Require exact output length **and** target BFF CRC32 for both samples before accepting a decoder path.
