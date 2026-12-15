@@ -5,7 +5,7 @@ This is a research plan, not a claim that these components are implemented.
 ## Phase 0 — project hygiene
 - [x] Create repository documentation.
 - [x] Add a minimal GitHub Actions scaffold check.
-- [x] Serialize workflow runs in one concurrency group.
+- [x] Give scaffold, APK, and standalone NDK workflows independent concurrency groups to prevent unrelated builds from canceling one another.
 - [x] Ignore local game dumps and generated artifacts.
 - [ ] Add contributor guide and issue templates.
 
@@ -45,7 +45,7 @@ Do not start a full game build until:
 4. the graphics path has a technically credible plan.
 
 ## CI policy
-All workflows that must be serialized must use the exact same repository concurrency group:
-`nfs-shift2-xbox360-android`.
 
-GitHub's `queue: max` supports one running workflow plus up to 100 pending workflows in the group. When full, further runs are rejected/canceled. GitHub describes FIFO by the time runs start waiting, but does not guarantee ordering by event dispatch time. Do not add `cancel-in-progress: true` with `queue: max`.
+- Scaffold checks, Android APK builds, and standalone NDK builds use separate concurrency groups so one workflow does not cancel unrelated validation.
+- The workflows download a GitHub API source tarball rather than using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed with an SHA-1/SHA-256 algorithm mismatch.
+- Keep ISO/XEX files, firmware, keys, and copyrighted game assets out of Git and CI artifacts.
