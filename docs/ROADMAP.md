@@ -30,7 +30,8 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Run the synthetic CABs through Termux cabextract and confirm exact output lengths for Alpental SGB and Cobra 427 FSB (CAB parsing succeeds; both BFF CRC32 checks fail, so decompression compatibility remains unverified).
 - [x] Audit CHMLib/vgmstream and Xenia LZX candidates, including API and license constraints; no candidate approved for integration yet.
 - [x] Confirm QuickBMS uses Microsoft's XMem API on Windows and delegates to libmspack LZX on non-Windows; identify window-17 / reset-interval-0 direct-stream configuration references.
-- [ ] Build or obtain a compliant direct LZX stream harness for concatenated XMem payloads (window 17, reset interval 0, observable E8); verify exact output lengths and BFF CRC32 for both multi-block samples.
+- [x] Add an isolated direct LZX diagnostic harness using external libmspack source (regular/DELTA modes, configurable zero padding, output CRC/size, input-consumption and Intel/E8 reporting); no third-party source vendored.
+- [ ] Build and run the harness against both multi-block samples; verify exact output lengths and BFF CRC32, then isolate E8 behavior if needed.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
