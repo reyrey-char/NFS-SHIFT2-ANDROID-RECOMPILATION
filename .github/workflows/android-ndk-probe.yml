@@ -1,0 +1,68 @@
+name: Android NDK ARM64 probe
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ndk-probe.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ndk-probe.yml"
+  workflow_dispatch:
+
+# Share the repository-wide queue with every other serialized workflow.
+concurrency:
+  group: nfs-shift2-xbox360-android
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-arm64-probe:
+    name: Compile Android arm64-v8a shared library
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          ndk-version: 27.2.12479018
+
+      - name: Configure Android ARM64 build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
+          cmake -S android/native -B build/android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compile and link native library
+        run: cmake --build build/android-arm64 --config Release --parallel 2
+
+      - name: Verify output is an ARM64 Android shared library
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="build/android-arm64/libnfs2_android_probe.so"
+          test -s "$LIB"
+          file "$LIB"
+          readelf -h "$LIB" | grep -q "ELF64"
+          readelf -h "$LIB" | grep -q "AArch64"
+          echo "NDK compile/link smoke test passed. This is not an APK or game build."
+
+      - name: Upload probe library
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64-ndk-probe
+          path: build/android-arm64/libnfs2_android_probe.so
+          if-no-files-found: error
