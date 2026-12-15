@@ -1,0 +1,33 @@
+name: Project scaffold checks
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+# Serialize all scaffold/build workflows in this repository.
+# queue: max keeps up to 100 pending runs instead of replacing the previous pending run.
+concurrency:
+  group: nfs-shift2-xbox360-android
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold-check:
+    name: Validate project scaffold
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate initial files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s README.md
+          grep -q "Status: preparation / research scaffold only" README.md
+          echo "Scaffold is present. No game recompilation is performed yet."
