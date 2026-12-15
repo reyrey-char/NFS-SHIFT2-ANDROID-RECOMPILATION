@@ -60,6 +60,7 @@ jobs:
           test -s scripts/extract_bff_entry.py
           test -s scripts/inspect_xmem_blocks.py
           test -s tests/test_xmem_blocks.py
+          test -s tests/test_extract_bff_entry.py
           test -s tests/test_inspect_bff_v3.py
           test -s .github/workflows/android-app.yml
           test -s .github/workflows/android-ndk-probe.yml

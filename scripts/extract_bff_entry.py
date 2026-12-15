@@ -3,7 +3,10 @@
 from __future__ import annotations
 import argparse
 from pathlib import Path
-from scripts.inspect_bff_v3 import BFFError, inspect_bytes
+try:
+    from .inspect_bff_v3 import BFFError, inspect_bytes
+except ImportError:  # Direct execution: python scripts/extract_bff_entry.py
+    from inspect_bff_v3 import BFFError, inspect_bytes
 
 def extract_entry(source: Path, entry_name: str, output: Path) -> dict:
     data = source.read_bytes()
