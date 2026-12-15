@@ -1,79 +1,74 @@
-# Android platform feasibility and porting gaps
+# Android platform feasibility and porting gaps — PC source target
 
-**Status: Android ARM64 NDK library and diagnostic APK builds are CI-verified; physical-device execution and game-runtime support remain unverified.** This document prevents confusing a Linux ARM64 build with an Android build.
+**Status: Android ARM64 NDK library and diagnostic APK builds are CI-verified; physical-device execution and game-runtime support remain unverified.** The primary game source is the PC release. This document separates Android platform proof from game compatibility work.
 
-## Verified SDK platform scope
+## Known PC-side requirements to verify
 
-The current official ReXGlue documentation lists build presets for:
-- Windows x86-64 and ARM64
-- Linux x86-64 and ARM64
-- macOS x86-64 and ARM64
-
-It does **not** list an Android preset. The Linux ARM64 preset is not interchangeable with Android NDK/Bionic. A successful Linux ARM64 build would only prove that some code can be built for a Linux ARM64 host.
-
-Official references:
-- https://docs.rexglue.com/
-- https://docs.rexglue.com/getting-started/
-- https://docs.rexglue.com/reference/cmake/
+Public technical documentation reports a 32-bit x86 Windows executable, Direct3D 9.0c, PhysX, FMOD 4.32, and Bink Video for Shift 2. Verify these details against the exact local PC build before selecting libraries or writing shims:
+https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed
 
 ## Android NDK proof-of-concept
 
-A deliberately small native library has been added under `android/native/`. The workflow `.github/workflows/android-ndk-probe.yml` is configured to:
-- install Android NDK r27c (version `27.2.12479018`);
-- configure CMake for `arm64-v8a` and Android API 24;
-- compile and link a harmless C++ shared library;
-- verify that the output is ELF64/AArch64 and upload it as a CI artifact.
+A deliberately small native library under `android/native/`:
+- builds with Android NDK r27c and CMake for `arm64-v8a`;
+- links the Android Vulkan loader;
+- creates a minimal Vulkan instance;
+- enumerates physical devices and reports GPU/API/driver details;
+- checks for a graphics queue family.
 
-This workflow checks the Android NDK compiler and linker path and verifies the resulting ARM64 ELF library. A separate Android APK workflow packages the library in a diagnostic app. The native source now contains a Vulkan loader/instance/device probe, but CI does not execute it on a physical Android device. This does **not** compile ReXGlue or contain any Need for Speed game code.
+The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow packages it into a diagnostic APK. Neither workflow compiles game code, translates x86 instructions, provides Windows APIs, or ports Direct3D 9.
 
-## Work required before claiming Android support
+## Work required before claiming an Android PC-game port
 
-### A. Toolchain and build system
-- [x] Add a minimal Android NDK/CMake arm64-v8a compile/link probe.
-- [x] Verify the probe workflow succeeds in GitHub Actions.
-- [x] Build a diagnostic Android ARM64 APK in GitHub Actions.
-- [ ] Install and run the diagnostic APK on a physical Android device.
-- [ ] Identify all ReXGlue dependencies and whether they can be built with the Android NDK.
-- [ ] Audit use of Linux-only APIs, glibc, dynamic loading, filesystem paths, sockets, threads, and synchronization.
-- [ ] Replace or abstract incompatible host APIs using Android/Bionic-compatible implementations.
-- [ ] Prove a minimal SDK/runtime target can compile and link for arm64-v8a.
+### A. Executable and CPU strategy
+- [ ] Inspect PE32 executable headers, machine type, entry point, sections, imports, relocations, and loaded DLLs.
+- [ ] Evaluate x86-to-ARM64 translation/recompilation on a representative code sample.
+- [ ] Audit x87/SSE, exception, callback, indirect-branch, and multithreading requirements.
+- [ ] Define Windows API compatibility or subsystem replacement strategy.
+- [ ] Prove a harmless translated test module can compile, link, and execute on Android ARM64.
 
-### B. Runtime and process model
-- [ ] Determine whether the host runtime assumes desktop process behavior, signals, memory mapping, executable permissions, or unrestricted file access.
-- [ ] Define Android app lifecycle integration (pause, resume, focus loss, shutdown).
-- [ ] Define asset delivery and user-provided game-data paths without bundling copyrighted files.
-- [ ] Validate guest memory mapping and address translation on Android devices.
+### B. Windows runtime and middleware
+- [ ] Inventory Win32 APIs imported and dynamically resolved.
+- [ ] Audit filesystem, registry, memory mapping, thread, synchronization, timer, and process assumptions.
+- [ ] Identify exact PhysX version and ABI; determine whether physics can be replaced or adapted.
+- [ ] Inventory FMOD 4.32 calls, codecs, soundbanks, and audio threading.
+- [ ] Identify Bink video use and a practical Android playback/skip strategy.
+- [ ] Check all third-party licensing and redistribution constraints before integration.
 
 ### C. Graphics
 - [x] Add a native Vulkan loader/instance/physical-device/graphics-queue diagnostic probe.
 - [ ] Run the Vulkan diagnostic on physical Android devices and record GPU/driver output.
-- [ ] Confirm the Xenos GPU backend can be built for Android.
-- [ ] Audit Vulkan extensions/features and shader toolchain dependencies.
-- [ ] Define surface creation/recreation through Android NativeActivity or an Android application shell.
-- [ ] Test render-target, EDRAM emulation/resolve, texture formats, shaders, and synchronization on target mobile GPUs.
+- [ ] Inventory the game's Direct3D 9.0c API and shader model 3.0 usage.
+- [ ] Evaluate an Android-compatible D3D9-to-Vulkan translation path.
+- [ ] If translation is unsuitable, define the renderer replacement boundary.
+- [ ] Create an Android surface and present a test frame.
+- [ ] Test render-target formats, depth/stencil, shader behavior, synchronization, and lifecycle.
 
-### D. Audio and input
-- [ ] Select an Android audio output backend and verify any Xbox 360 audio codec paths needed by the title.
+### D. Assets, audio, and input
+- [ ] Inventory PC BFF archives and confirm the exact format variants.
+- [ ] Build reproducible metadata-only asset inventory tools.
+- [ ] Select Android audio output and adapt/replace FMOD-dependent systems.
 - [ ] Map controller input through Android gamepad APIs.
 - [ ] Design optional touch controls and UI scaling.
-- [ ] Handle audio focus, Bluetooth controller disconnects, and app lifecycle changes.
+- [ ] Handle audio focus, controller disconnects, and app pause/resume.
 
 ### E. Packaging and validation
-- [ ] Build native libraries for arm64-v8a.
-- [ ] Package an Android app shell with required native libraries and permissions.
+- [x] Build native libraries for arm64-v8a in CI.
+- [x] Package a diagnostic Android app shell in CI.
+- [ ] Install and run the diagnostic APK on a physical Android device.
+- [ ] Package only original project code and legally distributable dependencies.
 - [ ] Test on real ARM64 devices and multiple GPU vendors.
-- [ ] Record minimum Android API level, CPU ISA requirements, Vulkan feature requirements, memory use, and known limitations.
+- [ ] Record minimum Android API, CPU ISA, Vulkan requirements, memory use, and limitations.
 
 ## Feasibility gates
 
-Before a full Android game build is claimed, the project must:
-1. compile and link the required runtime dependencies with the Android NDK;
-2. load and execute a harmless test module in the intended process model;
-3. create a Vulkan surface and render a test frame;
-4. handle app pause/resume and input/audio initialization.
-
-Only after these gates pass should the project add a full Android APK workflow. The current probe and APK are CI build artifacts only; the runtime, physical-device, presentation, and game-specific gates remain incomplete.
+Before a full Android game build is claimed:
+1. the exact PE executable and dependency graph are understood;
+2. a CPU translation/recompilation approach executes a representative test on Android ARM64;
+3. Windows and middleware dependencies have a credible Android implementation/replacement plan;
+4. a Vulkan surface test frame is presented on a physical device;
+5. the game's D3D9 and asset-loading paths are understood well enough to begin integration.
 
 ## Current conclusion
 
-ReXGlue is a promising Xbox 360 PowerPC/XEX recompilation candidate, but its documented ARM64 Linux preset is not Android support. Android is a distinct engineering port involving Bionic/NDK, lifecycle, graphics surface, audio, input, storage, and packaging. No game-specific compatibility or performance claim can be made before the Shift 2 executable is legally obtained and analyzed.
+The PC version is now the primary source target. It avoids Xbox 360-specific PowerPC/XEX and Xenos work, but it introduces a 32-bit x86-to-ARM64 execution problem and Windows/Direct3D 9 compatibility work. The Android NDK/Vulkan probe is a useful foundation only; it is not a game port.
