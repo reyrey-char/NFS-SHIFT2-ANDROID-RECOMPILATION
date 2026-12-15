@@ -1,15 +1,19 @@
 #include <cstdint>
+#include <cstdio>
+#include <string>
+
 #include <jni.h>
+#include <vulkan/vulkan.h>
 
 #if !defined(__ANDROID__)
-#error "This proof-of-concept must be compiled with the Android NDK."
+#error "This probe must be compiled with the Android NDK."
 #endif
 
 static_assert(sizeof(void*) == 8, "Expected a 64-bit Android target.");
 
 extern "C" __attribute__((visibility("default")))
 std::uint32_t nfs2_android_probe_version() {
-    return 1;
+    return 2;
 }
 
 extern "C" __attribute__((visibility("default")))
@@ -21,7 +25,131 @@ const char* nfs2_android_probe_target() {
 #endif
 }
 
+static std::string vulkan_report() {
+    PFN_vkEnumerateInstanceVersion enumerate_version =
+        reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
+            vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
+
+    std::uint32_t loader_version = VK_API_VERSION_1_0;
+    if (enumerate_version != nullptr) {
+        if (enumerate_version(&loader_version) != VK_SUCCESS) {
+            loader_version = VK_API_VERSION_1_0;
+        }
+    }
+
+    VkApplicationInfo app_info{};
+    app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app_info.pApplicationName = "NFS Shift 2 Android Probe";
+    app_info.applicationVersion = 1;
+    app_info.pEngineName = "NFS2 platform probe";
+    app_info.engineVersion = 1;
+    app_info.apiVersion = loader_version;
+
+    VkInstanceCreateInfo create_info{};
+    create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    create_info.pApplicationInfo = &app_info;
+
+    VkInstance instance = VK_NULL_HANDLE;
+    const VkResult create_result =
+        vkCreateInstance(&create_info, nullptr, &instance);
+
+    char buffer[2048]{};
+    std::snprintf(
+        buffer, sizeof(buffer),
+        "Vulkan loader API: %u.%u.%u\n"
+        "vkCreateInstance: %d\n",
+        VK_VERSION_MAJOR(loader_version),
+        VK_VERSION_MINOR(loader_version),
+        VK_VERSION_PATCH(loader_version),
+        static_cast<int>(create_result));
+
+    std::string report(buffer);
+    if (create_result != VK_SUCCESS) {
+        report += "Instance creation failed; check device Vulkan support and driver.";
+        return report;
+    }
+
+    std::uint32_t device_count = 0;
+    const VkResult count_result =
+        vkEnumeratePhysicalDevices(instance, &device_count, nullptr);
+
+    if (count_result != VK_SUCCESS || device_count == 0) {
+        report += "Physical devices: 0 or enumeration failed.";
+        vkDestroyInstance(instance, nullptr);
+        return report;
+    }
+
+    VkPhysicalDevice devices[8]{};
+    std::uint32_t returned_count = device_count < 8 ? device_count : 8;
+    const VkResult devices_result =
+        vkEnumeratePhysicalDevices(instance, &returned_count, devices);
+
+    if (devices_result != VK_SUCCESS) {
+        report += "Physical-device enumeration failed.";
+        vkDestroyInstance(instance, nullptr);
+        return report;
+    }
+
+    char device_summary[128]{};
+    std::snprintf(
+        device_summary, sizeof(device_summary),
+        "Physical devices: %u (showing up to 8)\n", device_count);
+    report += device_summary;
+
+    for (std::uint32_t i = 0; i < returned_count; ++i) {
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(devices[i], &properties);
+
+        char line[512]{};
+        std::snprintf(
+            line, sizeof(line),
+            "\nDevice %u: %s\n"
+            "  Vendor ID: 0x%04x  Device ID: 0x%04x\n"
+            "  API: %u.%u.%u  Driver: %u\n",
+            i + 1,
+            properties.deviceName,
+            properties.vendorID,
+            properties.deviceID,
+            VK_VERSION_MAJOR(properties.apiVersion),
+            VK_VERSION_MINOR(properties.apiVersion),
+            VK_VERSION_PATCH(properties.apiVersion),
+            properties.driverVersion);
+        report += line;
+
+        std::uint32_t queue_count = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(
+            devices[i], &queue_count, nullptr);
+        VkQueueFamilyProperties queues[16]{};
+        const std::uint32_t shown_queues = queue_count < 16 ? queue_count : 16;
+        if (shown_queues > 0) {
+            vkGetPhysicalDeviceQueueFamilyProperties(
+                devices[i], &queue_count, queues);
+        }
+
+        bool graphics_queue = false;
+        for (std::uint32_t q = 0; q < shown_queues; ++q) {
+            if (queues[q].queueCount > 0 &&
+                (queues[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0) {
+                graphics_queue = true;
+                break;
+            }
+        }
+        report += graphics_queue
+            ? "  Graphics queue: available\n"
+            : "  Graphics queue: not found in inspected families\n";
+    }
+
+    vkDestroyInstance(instance, nullptr);
+    return report;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_org_nfs2_probe_MainActivity_nativeTarget(JNIEnv* env, jclass) {
     return env->NewStringUTF(nfs2_android_probe_target());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_nfs2_probe_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
+    const std::string report = vulkan_report();
+    return env->NewStringUTF(report.c_str());
 }
