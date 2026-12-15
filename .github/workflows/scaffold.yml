@@ -57,6 +57,9 @@ jobs:
           test -s scripts/inspect_bff.py
           test -s tests/test_inspect_bff.py
           test -s scripts/inspect_bff_v3.py
+          test -s scripts/extract_bff_entry.py
+          test -s scripts/inspect_xmem_blocks.py
+          test -s tests/test_xmem_blocks.py
           test -s tests/test_inspect_bff_v3.py
           test -s .github/workflows/android-app.yml
           test -s .github/workflows/android-ndk-probe.yml
@@ -80,3 +83,5 @@ jobs:
           python3 scripts/inspect_pe.py --help >/dev/null
           python3 scripts/inspect_bff.py --help >/dev/null
           python3 scripts/inspect_bff_v3.py --help >/dev/null
+          python3 scripts/extract_bff_entry.py --help >/dev/null
+          python3 scripts/inspect_xmem_blocks.py --help >/dev/null

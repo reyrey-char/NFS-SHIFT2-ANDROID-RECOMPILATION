@@ -54,3 +54,26 @@ This is a useful native LZX dependency and build reference, but **not a drop-in 
 - [QuickBMS source and XMem implementation](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
 - [Unleashed Recomp Android LZX utility](https://github.com/sansnope/unleashedrecomp-android/blob/f65c40ba2788ebd7318361670bcbb82cfdef6ae8/tools/x_decompress/x_decompress.cpp)
 - [XMemDecompress padding discussion](https://www.zenhax.com/viewtopic.php@t=15851.html)
+
+
+## New block-framing clue (not yet a decoder)
+
+A source search located `Compression.LZX.pas` in the RAGE Console Texture Editor. Its `ReadBlockSize` routine documents two block-header forms:
+- If the first byte is `0xFF`, read a five-byte header: 16-bit big-endian uncompressed size followed by 16-bit big-endian compressed size.
+- Otherwise, read a two-byte big-endian compressed size and assume an uncompressed block size of `0x8000` (32 KiB).
+
+It initializes an LZX decoder with window parameter 17 and feeds each block to it. This is a useful independent format clue, but the project does not provide a verified portable decoder implementation in that Pascal unit; its decoder calls are external DLLs. The repository has no declared license in GitHub metadata, so its code is not copied.
+
+The previously observed BFF TYPE=2 payload prefixes fit this header hypothesis:
+- Cobra prefix `FF 03 93 00 F4`: declares 915 output bytes and 244 compressed bytes, matching the BFF entry's 915-byte expected output.
+- Alpental prefix `FF 01 70 00 E0`: declares 368 output bytes and 224 compressed bytes, matching the BFF entry's 368-byte expected output.
+
+In each sampled entry, the BFF compressed size was five bytes larger than the first header plus declared compressed block (`254 - (5 + 244) = 5`; `234 - (5 + 224) = 5`). The remaining five bytes have not been explained; they are reported as trailing bytes by the new framing inspector and must not be silently discarded or assumed to be padding.
+
+New local tools:
+- `scripts/extract_bff_entry.py` extracts one exact named TYPE=2 compressed payload from a local BFF archive. It does not decompress or alter the archive.
+- `scripts/inspect_xmem_blocks.py` checks the candidate block headers, declared sizes, bounds, and trailing bytes. It does not decode LZX, verify CRC, or claim the framing hypothesis is proven.
+
+### Next validation gate
+
+Run the extractor and block inspector against at least one real TYPE=2 payload from each sample archive. Confirm every block's declared output totals exactly match the BFF uncompressed size and account for every trailing byte. Only then build a separate native LZX decoder harness and compare decoded bytes plus CRC32 against a known-good reference output.
