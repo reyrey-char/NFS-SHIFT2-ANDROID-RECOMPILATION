@@ -22,14 +22,14 @@ On Windows PowerShell:
 py -3 scripts/inspect_pe.py "C:\Games\Shift 2" --output shift2-pe-report.json
 ```
 
-The scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata, imported DLL/function names, delay-load DLL/function names, exported symbols, base-relocation summaries, and TLS callback RVAs.
+The scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata, imported DLL/function names, delay-load DLL/function names, exported symbols, base-relocation summaries, TLS callback RVAs, and static hints for dynamic DLL-loading APIs.
 
 The report does not contain executable bytes, section contents, game assets, activation data, or extracted archives. Review the report before sharing it; paths may disclose local usernames or directory names. Keep the report local unless you intentionally remove private path information.
 
 ## Limitations
 
 - This is a first-pass PE header/import-table reader, not a disassembler or dependency tracer.
-- Dynamically loaded DLLs, packed code, and runtime-loaded middleware are not yet inventoried. TLS directory metadata and static TLS callback RVAs are inventoried, but callback code is not disassembled or executed. Export names/ordinals and base-relocation block/type counts are inventoried, but relocation targets are not resolved. Delay-load descriptors using both RVA-based and legacy VA-based fields are recognized, but unusual or malformed descriptors may be rejected.
+- Actual dynamically loaded DLL targets, packed code, and runtime-loaded middleware are not yet inventoried. Imports of APIs such as `LoadLibrary`, `LoadLibraryEx`, `GetProcAddress`, and `LdrLoadDll` are reported only as static hints; they do not identify the DLL names resolved at runtime. TLS directory metadata and static TLS callback RVAs are inventoried, but callback code is not disassembled or executed. Export names/ordinals and base-relocation block/type counts are inventoried, but relocation targets are not resolved. Delay-load descriptors using both RVA-based and legacy VA-based fields are recognized, but unusual or malformed descriptors may be rejected.
 - An import list does not prove that every imported API is exercised during gameplay.
 - The parser is defensive but should not be treated as a security boundary for hostile files.
 - It does not unpack BFF archives or extract game content.
