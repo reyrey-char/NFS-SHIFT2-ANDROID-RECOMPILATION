@@ -1,51 +1,67 @@
 # Technical roadmap
 
-This is a research plan, not a claim that these components are implemented.
+The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and the runtime target remains **Android ARM64**. This is a research plan, not a claim that the game has been ported.
 
 ## Phase 0 — project hygiene
 - [x] Create repository documentation.
 - [x] Add a minimal GitHub Actions scaffold check.
-- [x] Give scaffold, APK, and standalone NDK workflows independent concurrency groups to prevent unrelated builds from canceling one another.
+- [x] Give scaffold, APK, and standalone NDK workflows independent concurrency groups.
 - [x] Ignore local game dumps and generated artifacts.
+- [x] Select the PC release as the primary source target.
 - [ ] Add contributor guide and issue templates.
 
-## Phase 1 — legally sourced input and static analysis
-- Obtain the game through a lawful source and dump/extract it using an appropriate, owner-controlled process.
-- Keep ISO, executable, firmware, keys, and copyrighted assets outside Git.
-- Record hashes, file sizes, container structure, executable metadata, and tool versions.
-- Identify executable format, PowerPC code regions, imports, and external dependencies.
+## Phase 1 — legally sourced PC input and static analysis
+- [ ] Obtain the PC game through a lawful source and keep installer/game files outside Git.
+- [ ] Record exact edition, patch level, language/region, file sizes, SHA-256 hashes, and tool versions.
+- [ ] Identify the main executable and all PE modules; verify machine type (expected x86/PE32, but inspect the actual build).
+- [ ] Inventory PE imports, delay-load imports, exported symbols, runtime dependencies, and loaded modules.
+- [ ] Inventory BFF archives and representative asset metadata without committing copyrighted contents.
+- [ ] Identify game configuration, save-data, and user-data paths.
 
-## Phase 2 — feasibility study
-- Evaluate candidate Xbox 360 PowerPC static-recompilation tools against the actual executable.
-- Determine whether generated C/C++ can be built for Android ARM64.
-- Inventory Xbox 360 kernel / XAM / graphics / audio / input APIs used by the title.
-- Create a compatibility matrix with evidence for each required function.
+## Phase 2 — CPU and Windows runtime feasibility
+- [ ] Evaluate x86-to-ARM64 static translation/recompilation candidates against the actual PE executable.
+- [ ] Determine support for x87/SSE instructions, exceptions, self-modifying code, indirect branches, callbacks, and multithreading.
+- [ ] Inventory Win32 APIs actually imported or dynamically resolved by the game.
+- [ ] Decide which APIs need an Android/Bionic compatibility shim and which engine systems should be replaced.
+- [ ] Audit PhysX version/ABI and whether a legally usable ARM64-compatible implementation is available.
+- [ ] Identify FMOD 4.32 and Bink dependencies and define replacement/adapter options.
 
-## Phase 3 — runtime and platform layer
-- Implement only the compatibility APIs demonstrated to be required.
-- Design threading, synchronization, virtual memory, file access, timing, and input.
-- Investigate graphics command translation and shader handling for Android Vulkan.
-- Investigate audio and controller/touch input mapping.
+## Phase 3 — graphics and game systems
+- [ ] Confirm Direct3D 9.0c usage and enumerate the actual device, shader, resource, and presentation calls.
+- [ ] Evaluate a D3D9-to-Vulkan translation layer versus replacing the renderer with a native Vulkan backend.
+- [ ] Inventory shader model 3.0 bytecode, render targets, texture formats, depth/stencil, and synchronization behavior.
+- [ ] Design audio, input/gamepad, filesystem, timing, threading, and lifecycle adapters.
+- [ ] Inspect BFF/archive and asset formats; build offline extract/validation tooling where appropriate.
 
 ## Phase 4 — Android integration
-- Build native ARM64 libraries with a reproducible NDK toolchain.
-- Add an Android application shell only after a native entry point and runtime exist.
-- Test on real devices and document GPU/driver requirements.
+- [x] Build a minimal Android NDK ARM64 native library.
+- [x] Build a diagnostic Android ARM64 APK in CI.
+- [x] Add a native Vulkan loader/instance/device diagnostic probe.
+- [ ] Install and run the diagnostic APK on a physical Android device.
+- [ ] Prove a minimal CPU translation/runtime test can compile and execute on Android ARM64.
+- [ ] Create an Android Vulkan surface and present a test frame.
+- [ ] Integrate only the game systems that have passed the preceding feasibility gates.
 
 ## Phase 5 — validation
-- Add automated tests for project-owned components.
-- Compare behavior against the original game where legally available.
-- Track crashes, missing APIs, rendering differences, performance, and device compatibility.
+- [ ] Add automated tests for project-owned parsers, shims, and runtime components.
+- [ ] Compare behavior against the original PC game where legally available.
+- [ ] Track crashes, missing APIs, rendering differences, performance, thermal behavior, and device compatibility.
 
 ## Decision gates
+
 Do not start a full game build until:
-1. the executable is understood and can be processed reproducibly;
-2. a meaningful portion of required CPU code can be recompiled;
-3. the runtime/API requirements are inventoried;
-4. the graphics path has a technically credible plan.
+1. the exact PC executable and module layout are understood;
+2. a CPU translation/recompilation approach is demonstrated on a small representative code sample;
+3. Windows and middleware dependencies have a credible Android implementation/replacement plan;
+4. the graphics path has rendered a test frame on a physical Android device;
+5. asset loading and game-data access are understood.
+
+## Target distinction
+
+The PC version is the **primary source/reference**. The Android ARM64 device is the **only intended runtime target**. Running the Windows executable through a desktop compatibility stack or emulator is not, by itself, the project's completion criterion.
 
 ## CI policy
 
-- Scaffold checks, Android APK builds, and standalone NDK builds use separate concurrency groups so one workflow does not cancel unrelated validation.
-- The workflows download a GitHub API source tarball rather than using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed with an SHA-1/SHA-256 algorithm mismatch.
-- Keep ISO/XEX files, firmware, keys, and copyrighted game assets out of Git and CI artifacts.
+- Scaffold checks, Android APK builds, and standalone NDK builds use separate concurrency groups.
+- Workflows download a GitHub API source tarball rather than using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed with an SHA-1/SHA-256 algorithm mismatch.
+- Keep installers, game executables, copyrighted assets, activation material, and user data out of Git and CI artifacts.
