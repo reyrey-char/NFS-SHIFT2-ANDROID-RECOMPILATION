@@ -7,22 +7,24 @@ from scripts.inspect_bff import inspect_file, main
 
 
 class InspectBFFTests(unittest.TestCase):
-    def test_identifies_pc_signature_without_parsing_archive(self):
+    def test_identifies_shift_family_pak_signature_without_claiming_endianness(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "track.bff"
-            path.write_bytes(b" KAP" + bytes(128))
+            path.write_bytes(b"PAK " + bytes(128))
             result = inspect_file(path)
-        self.assertEqual(result["classification"], "pc_little_endian_candidate")
+        self.assertEqual(result["classification"], "slightly_mad_studios_bff_candidate")
         self.assertEqual(result["size_bytes"], 132)
+        self.assertEqual(result["endianness"], "undetermined")
         self.assertFalse(result["archive_index_parsed"])
         self.assertFalse(result["assets_extracted"])
 
-    def test_distinguishes_xbox_360_signature(self):
+    def test_records_reversed_signature_as_unattributed_candidate(self):
         with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "console.bff"
-            path.write_bytes(b"PAK " + bytes(12))
+            path = Path(temp) / "reversed.bff"
+            path.write_bytes(b" KAP" + bytes(12))
             result = inspect_file(path)
-        self.assertEqual(result["classification"], "xbox360_big_endian_candidate")
+        self.assertEqual(result["classification"], "reversed_pak_signature_candidate")
+        self.assertEqual(result["endianness"], "undetermined")
 
     def test_unknown_and_short_files_are_safe(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -36,7 +38,7 @@ class InspectBFFTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "input"
             root.mkdir()
-            (root / "a.bff").write_bytes(b" KAP" + bytes(4))
+            (root / "a.bff").write_bytes(b"PAK " + bytes(4))
             (root / "ignore.txt").write_text("not an archive")
             output = Path(temp) / "report.json"
             import sys
@@ -48,7 +50,7 @@ class InspectBFFTests(unittest.TestCase):
                 sys.argv = old_argv
             report = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(report["files_scanned"], 1)
-        self.assertEqual(report["results"][0]["classification"], "pc_little_endian_candidate")
+        self.assertEqual(report["results"][0]["classification"], "slightly_mad_studios_bff_candidate")
 
 
 if __name__ == "__main__":
