@@ -29,6 +29,11 @@ struct memory_file {
     size_t output_capacity;
     size_t output_pos;
     size_t bytes_read;
+    int xmem_block_framing;
+    size_t block_remaining;
+    size_t source_bytes_consumed;
+    size_t blocks_read;
+    int framing_error;
 };
 
 static int memory_read(struct mspack_file *file, void *buffer, int bytes)
@@ -38,6 +43,64 @@ static int memory_read(struct mspack_file *file, void *buffer, int bytes)
     size_t count;
 
     if (bytes < 0) return -1;
+    if (bytes == 0) return 0;
+
+    if (memory->xmem_block_framing) {
+        if (memory->block_remaining == 0) {
+            size_t header_size;
+            size_t compressed_size;
+
+            if (memory->input_pos >= memory->input_size) return 0;
+            if (memory->input[memory->input_pos] == 0xff) {
+                uint16_t uncompressed_size;
+                if (memory->input_size - memory->input_pos < 5) {
+                    memory->framing_error = 1;
+                    return -1;
+                }
+                uncompressed_size =
+                    (uint16_t)(((uint16_t) memory->input[memory->input_pos + 1] << 8) |
+                               memory->input[memory->input_pos + 2]);
+                compressed_size =
+                    ((size_t) memory->input[memory->input_pos + 3] << 8) |
+                    memory->input[memory->input_pos + 4];
+                header_size = 5;
+                if (uncompressed_size == 0) {
+                    memory->framing_error = 1;
+                    return -1;
+                }
+            } else {
+                if (memory->input_size - memory->input_pos < 2) {
+                    memory->framing_error = 1;
+                    return -1;
+                }
+                compressed_size =
+                    ((size_t) memory->input[memory->input_pos] << 8) |
+                    memory->input[memory->input_pos + 1];
+                header_size = 2;
+            }
+
+            /* A zero-sized short header is the stream terminator/padding. */
+            memory->input_pos += header_size;
+            memory->source_bytes_consumed += header_size;
+            if (compressed_size == 0) return 0;
+            if (compressed_size > memory->input_size - memory->input_pos) {
+                memory->framing_error = 1;
+                return -1;
+            }
+            memory->block_remaining = compressed_size;
+            memory->blocks_read++;
+        }
+
+        count = (size_t) bytes;
+        if (count > memory->block_remaining) count = memory->block_remaining;
+        memcpy(buffer, memory->input + memory->input_pos, count);
+        memory->input_pos += count;
+        memory->block_remaining -= count;
+        memory->bytes_read += count;
+        memory->source_bytes_consumed += count;
+        return (int) count;
+    }
+
     remaining = memory->input_size - memory->input_pos;
     count = (size_t) bytes;
     if (count > remaining) count = remaining;
@@ -45,6 +108,7 @@ static int memory_read(struct mspack_file *file, void *buffer, int bytes)
         memcpy(buffer, memory->input + memory->input_pos, count);
         memory->input_pos += count;
         memory->bytes_read += count;
+        memory->source_bytes_consumed += count;
     }
     return (int) count;
 }
@@ -192,6 +256,7 @@ int main(int argc, char **argv)
     const char *input_path = NULL;
     const char *output_path = NULL;
     const char *mode = "regular";
+    const char *input_framing = "raw";
     uint64_t expected_size = 0, window_bits = 17, reset_interval = 0;
     uint64_t input_buffer = 262144, extra_padding = 0;
     unsigned char *input_data = NULL;
@@ -218,7 +283,8 @@ int main(int argc, char **argv)
         if (!strcmp(option, "--input") || !strcmp(option, "--output") ||
             !strcmp(option, "--expected-size") || !strcmp(option, "--window-bits") ||
             !strcmp(option, "--reset-interval") || !strcmp(option, "--input-buffer") ||
-            !strcmp(option, "--mode") || !strcmp(option, "--extra-zero-padding")) {
+            !strcmp(option, "--mode") || !strcmp(option, "--input-framing") ||
+            !strcmp(option, "--extra-zero-padding")) {
             if (++i >= (size_t) argc) {
                 usage(argv[0]);
                 return 2;
@@ -232,6 +298,7 @@ int main(int argc, char **argv)
         if (!strcmp(option, "--input")) input_path = value;
         else if (!strcmp(option, "--output")) output_path = value;
         else if (!strcmp(option, "--mode")) mode = value;
+        else if (!strcmp(option, "--input-framing")) input_framing = value;
         else {
             if (!strcmp(option, "--expected-size")) target = &expected_size;
             else if (!strcmp(option, "--window-bits")) target = &window_bits;
@@ -249,7 +316,8 @@ int main(int argc, char **argv)
         expected_size > SIZE_MAX || expected_size > (uint64_t) LLONG_MAX ||
         window_bits > INT_MAX || reset_interval > INT_MAX ||
         input_buffer > INT_MAX || extra_padding > SIZE_MAX ||
-        (strcmp(mode, "regular") && strcmp(mode, "delta"))) {
+        (strcmp(mode, "regular") && strcmp(mode, "delta")) ||
+        (strcmp(input_framing, "raw") && strcmp(input_framing, "xmem-blocks"))) {
         usage(argv[0]);
         return 2;
     }
@@ -283,6 +351,7 @@ int main(int argc, char **argv)
 
     input_file.input = input_data;
     input_file.input_size = supplied_input_size;
+    input_file.xmem_block_framing = !strcmp(input_framing, "xmem-blocks");
     output_file.output = output_data;
     output_file.output_capacity = output_capacity;
 
