@@ -93,7 +93,7 @@ jobs:
           python3 scripts/prepare_xmem_lzx_stream.py --help >/dev/null
           python3 scripts/wrap_xmem_as_cab.py --help >/dev/null
 
-      - name: Build isolated LZX harness against pinned external libmspack
+      - name: Build and smoke-test block-aware LZX harness against pinned external libmspack
         shell: bash
         run: |
           set -euo pipefail
