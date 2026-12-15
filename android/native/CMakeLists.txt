@@ -10,4 +10,5 @@ target_compile_options(nfs2_android_probe PRIVATE
     -Werror
 )
 
-# Keep this target deliberately small: it checks NDK compilation/linking only.
+find_library(VULKAN_LIBRARY vulkan REQUIRED)
+target_link_libraries(nfs2_android_probe PRIVATE ${VULKAN_LIBRARY})
