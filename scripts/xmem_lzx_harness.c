@@ -54,7 +54,6 @@ static int memory_read(struct mspack_file *file, void *buffer, int bytes)
 
             if (memory->input_pos >= memory->input_size) return 0;
             if (memory->input[memory->input_pos] == 0xff) {
-                uint16_t uncompressed_size;
                 if (memory->input_size - memory->input_pos < 5) {
                     memory->framing_error = 1;
                     return -1;
