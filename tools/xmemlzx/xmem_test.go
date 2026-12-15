@@ -3,10 +3,29 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"os"
 	"testing"
 
 	lzx "github.com/kentalee/go-lzx"
 )
+
+func TestRunAcceptsArgumentsWithOrWithoutExecutable(t *testing.T) {
+	for _, includeExecutable := range []bool{false, true} {
+		args := []string{"-in", "/path/that/does/not/exist", "-out", "unused", "-expected-size", "1"}
+		if includeExecutable {
+			args = append([]string{os.Args[0]}, args...)
+		}
+
+		var stdout, stderr bytes.Buffer
+		code := run(args, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("run(includeExecutable=%t) exit = %d, want 1; stderr=%q", includeExecutable, code, stderr.String())
+		}
+		if !bytes.Contains(stderr.Bytes(), []byte("read input:")) {
+			t.Fatalf("run(includeExecutable=%t) did not reach input read; stderr=%q", includeExecutable, stderr.String())
+		}
+	}
+}
 
 func TestParseXMemShortAndExtendedBlocks(t *testing.T) {
 	input := []byte{
