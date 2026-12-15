@@ -2,10 +2,10 @@ package org.nfs2.probe;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
@@ -14,19 +14,16 @@ public final class MainActivity extends Activity {
     }
 
     private static native String nativeTarget();
+    private static native String nativeVulkanReport();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        boolean vulkanFeature =
-                getPackageManager().hasSystemFeature(
-                        PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
-
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
         layout.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
@@ -37,14 +34,19 @@ public final class MainActivity extends Activity {
         TextView details = new TextView(this);
         details.setText(
                 "Native library: loaded\n" +
-                "Target: " + nativeTarget() + "\n" +
-                "Vulkan hardware feature: " + (vulkanFeature ? "reported" : "not reported") + "\n\n" +
-                "This is a platform probe only. It does not contain game code, " +
-                "game assets, an Xbox 360 runtime, or a renderer.");
-        details.setTextSize(16);
+                "Target: " + nativeTarget() + "\n\n" +
+                nativeVulkanReport() + "\n\n" +
+                "Diagnostic only: no game code, Xbox 360 runtime, assets, " +
+                "Android surface, swapchain, or renderer is included.");
+        details.setTextSize(15);
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(details);
         layout.addView(title);
-        layout.addView(details);
+        layout.addView(scroll,
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
         setContentView(layout);
     }
 }
