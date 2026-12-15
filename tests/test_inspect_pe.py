@@ -37,6 +37,22 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["imports"][0]["dll"], "KERNEL32.dll")
         self.assertEqual(result["imports"][0]["symbols"][0]["name"], "ExitProcess")
 
+    def test_reads_pe32_plus_architecture(self):
+        data = bytearray(0x300)
+        data[0:2] = b"MZ"
+        struct.pack_into("<I", data, 0x3C, 0x80)
+        struct.pack_into("<I", data, 0x80, 0x00004550)
+        struct.pack_into("<HHIIIHH", data, 0x84, 0x8664, 0, 1700000001, 0, 0, 240, 0x0022)
+        optional = 0x98
+        struct.pack_into("<H", data, optional, 0x20B)
+        struct.pack_into("<I", data, optional + 16, 0x1000)
+        struct.pack_into("<Q", data, optional + 24, 0x140000000)
+        struct.pack_into("<I", data, optional + 108, 16)
+        result = parse_pe(bytes(data))
+        self.assertEqual(result["format"], "PE32+")
+        self.assertEqual(result["architecture"], "x86_64")
+        self.assertEqual(result["image_base"], 0x140000000)
+
     def test_rejects_non_pe(self):
         with self.assertRaises(PEFormatError):
             parse_pe(b"not a windows executable")
