@@ -204,6 +204,56 @@ def parse_pe(data: bytes) -> dict[str, Any]:
                     item["forwarder"] = r.cstring(rva_to_offset(function_rva))
                 exports.append(item)
 
+    tls_summary: dict[str, Any] = {
+        "present": False,
+        "callbacks": [],
+    }
+    if len(directories) > 9:
+        tls_rva, tls_size = directories[9]
+        if tls_rva and tls_size:
+            tls_offset = rva_to_offset(tls_rva)
+            pointer_format = "<Q" if is_pe32_plus else "<I"
+            pointer_size = 8 if is_pe32_plus else 4
+            expected_size = 40 if is_pe32_plus else 24
+            if tls_size < expected_size:
+                raise PEFormatError("TLS directory is smaller than its structure")
+            if is_pe32_plus:
+                (tls_start, tls_end, tls_index, callbacks_va,
+                 zero_fill, tls_characteristics) = r.unpack("<QQQQII", tls_offset)
+            else:
+                (tls_start, tls_end, tls_index, callbacks_va,
+                 zero_fill, tls_characteristics) = r.unpack("<IIIIII", tls_offset)
+
+            def tls_va_to_rva(value: int) -> int:
+                if value == 0:
+                    return 0
+                if value < image_base:
+                    raise PEFormatError("TLS callback VA is below image base")
+                return value - image_base
+
+            callbacks: list[int] = []
+            callbacks_rva = tls_va_to_rva(callbacks_va)
+            if callbacks_rva:
+                callbacks_offset = rva_to_offset(callbacks_rva)
+                for index in range(MAX_IMPORTS):
+                    callback_va = r.unpack(pointer_format, callbacks_offset + index * pointer_size)[0]
+                    if callback_va == 0:
+                        break
+                    callbacks.append(tls_va_to_rva(callback_va))
+                else:
+                    raise PEFormatError("TLS callback limit exceeded")
+
+            tls_summary = {
+                "present": True,
+                "raw_data_start_rva": tls_va_to_rva(tls_start),
+                "raw_data_end_rva": tls_va_to_rva(tls_end),
+                "index_rva": tls_va_to_rva(tls_index),
+                "callbacks_table_rva": callbacks_rva,
+                "callbacks": callbacks,
+                "zero_fill_size": zero_fill,
+                "characteristics": f"0x{tls_characteristics:08X}",
+            }
+
     relocation_summary: dict[str, Any] = {"blocks": 0, "entries": 0, "types": {}}
     if len(directories) > 5:
         reloc_rva, reloc_size = directories[5]
@@ -240,6 +290,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "imports": imports,
         "delay_imports": delay_imports,
         "exports": exports,
+        "tls": tls_summary,
         "base_relocations": relocation_summary,
     }
 
