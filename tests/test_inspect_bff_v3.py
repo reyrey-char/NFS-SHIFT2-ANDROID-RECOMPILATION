@@ -37,7 +37,7 @@ class InspectBFFV3Tests(unittest.TestCase):
         self.assertFalse(r["assets_extracted"])
         self.assertEqual(r["payload_layout"]["nonempty_payload_count"], 1)
         self.assertEqual(r["payload_layout"]["overlap_count"], 0)
-        self.assertFalse(r["payload_layout"]["last_payload_ends_at_eof"])
+        self.assertTrue(r["payload_layout"]["last_payload_ends_at_eof"])
 
     def test_rejects_unverified_signature_variant(self):
         b = bytearray(fixture()); b[:4] = b"PAK "
