@@ -7,8 +7,8 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
-# Serialize all scaffold/build workflows in this repository.
-# queue: max keeps up to 100 pending runs instead of replacing the previous pending run.
+# Every serialized workflow in this repository must use this same group.
+# GitHub allows one running run plus up to 100 pending runs for queue: max.
 concurrency:
   group: nfs-shift2-xbox360-android
   queue: max
@@ -18,16 +18,20 @@ permissions:
 
 jobs:
   scaffold-check:
-    name: Validate project scaffold
+    name: Validate research scaffold
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Validate initial files
+      - name: Validate required project documents
         shell: bash
         run: |
           set -euo pipefail
           test -s README.md
+          test -s docs/ROADMAP.md
+          test -s docs/TECHNICAL_RESEARCH.md
+          test -s docs/INPUT_CHECKLIST.md
           grep -q "Status: preparation / research scaffold only" README.md
-          echo "Scaffold is present. No game recompilation is performed yet."
+          grep -q "Need for Speed: Shift 2 Unleashed" docs/TECHNICAL_RESEARCH.md
+          echo "Research scaffold is present. No game recompilation or APK build is performed."
