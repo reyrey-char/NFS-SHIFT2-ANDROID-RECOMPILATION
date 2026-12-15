@@ -29,7 +29,8 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add and test a synthetic CAB adapter that maps candidate XMem blocks to CAB LZX CFDATA records for a public-API decoder experiment (compatibility remains unverified).
 - [x] Run the synthetic CABs through Termux cabextract and confirm exact output lengths for Alpental SGB and Cobra 427 FSB (CAB parsing succeeds; both BFF CRC32 checks fail, so decompression compatibility remains unverified).
 - [x] Audit CHMLib/vgmstream and Xenia LZX candidates, including API and license constraints; no candidate approved for integration yet.
-- [ ] Select a decoder with a suitable public API/license and build an isolated, block-oriented harness (persistent state across XMem chunks; observable E8 handling); verify exact output lengths and BFF CRC32 for both multi-block samples.
+- [x] Confirm QuickBMS uses Microsoft's XMem API on Windows and delegates to libmspack LZX on non-Windows; identify window-17 / reset-interval-0 direct-stream configuration references.
+- [ ] Build or obtain a compliant direct LZX stream harness for concatenated XMem payloads (window 17, reset interval 0, observable E8); verify exact output lengths and BFF CRC32 for both multi-block samples.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
