@@ -31,7 +31,8 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 - `app/` — Java Android diagnostic shell, restricted to ARM64.
 - Gradle root files — reproducible Android application build configuration.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
-- `scripts/` — future reproducible inspection and build helpers.
+- `scripts/inspect_pe.py` — local metadata-only PE executable/import inventory tool.
+- `tests/` — synthetic PE parser tests and future tests for project-owned code.
 - `src/` — future original project code and compatibility components.
 - `tests/` — future tests for project-owned code.
 
@@ -61,6 +62,7 @@ The scaffold workflow validates repository documents. The Android NDK workflow v
 
 - [Technical research and architecture](docs/TECHNICAL_RESEARCH.md)
 - [Game input and local analysis checklist](docs/INPUT_CHECKLIST.md)
+- [Local PC executable analysis tool](docs/LOCAL_PC_ANALYSIS.md)
 - [Project roadmap](docs/ROADMAP.md)
 - [Android platform feasibility and porting gaps](docs/ANDROID_PORTING_GAPS.md)
 - [Android application shell](docs/ANDROID_APP_SHELL.md)
