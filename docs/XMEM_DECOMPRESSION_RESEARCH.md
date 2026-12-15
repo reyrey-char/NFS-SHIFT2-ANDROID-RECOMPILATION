@@ -68,7 +68,7 @@ The previously observed BFF TYPE=2 payload prefixes fit this header hypothesis:
 - Cobra prefix `FF 03 93 00 F4`: declares 915 output bytes and 244 compressed bytes, matching the BFF entry's 915-byte expected output.
 - Alpental prefix `FF 01 70 00 E0`: declares 368 output bytes and 224 compressed bytes, matching the BFF entry's 368-byte expected output.
 
-In each sampled entry, the BFF compressed size was five bytes larger than the first header plus declared compressed block (`254 - (5 + 244) = 5`; `234 - (5 + 224) = 5`). The remaining five bytes have not been explained; they are reported as trailing bytes by the new framing inspector and must not be silently discarded or assumed to be padding.
+In each sampled entry, the BFF compressed size was five bytes larger than the first header plus declared compressed block (`254 - (5 + 244) = 5`; `234 - (5 + 224) = 5`). The user ran the extractor and framing inspector on both payloads. Both JSON reports confirm one valid `extended_ff` block whose declared output exactly matches the BFF expected output, followed by exactly five zero bytes (`00 00 00 00 00`). Thus the five-byte suffix is now observed as zero-filled in two independent entries, not arbitrary trailing data. This makes padding a stronger hypothesis, but does not prove whether the suffix is format padding, an API compatibility guard, or another container convention. Preserve all five bytes until a decoder test establishes how they must be handled. Neither payload has been decompressed and neither CRC has been verified.
 
 New local tools:
 - `scripts/extract_bff_entry.py` extracts one exact named TYPE=2 compressed payload from a local BFF archive. It does not decompress or alter the archive.
@@ -76,4 +76,4 @@ New local tools:
 
 ### Next validation gate
 
-Run the extractor and block inspector against at least one real TYPE=2 payload from each sample archive. Confirm every block's declared output totals exactly match the BFF uncompressed size and account for every trailing byte. Only then build a separate native LZX decoder harness and compare decoded bytes plus CRC32 against a known-good reference output.
+Completed for one real TYPE=2 payload from each sample archive: both framing reports are valid, each contains one block, and each block's declared output equals the BFF expected output. Both entries end in five zero bytes. Next, inspect additional TYPE=2 entries (including at least one multi-block candidate) to determine whether the zero suffix is consistent. Then build a separate native LZX decoder harness that preserves the full input initially; compare exact output length and CRC32 against a known-good reference before deciding whether the suffix is padding or required input.
