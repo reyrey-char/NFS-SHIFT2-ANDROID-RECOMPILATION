@@ -28,3 +28,7 @@
 *.log
 .DS_Store
 Thumbs.db
+
+# Local metadata reports can contain private installation paths
+*-pe-report.json
+shift2-inventory*.json
