@@ -1,37 +1,44 @@
-# Game input and local analysis checklist
+# PC game input and local analysis checklist
 
-This project does not distribute game files. Keep all game dumps and copyrighted data on your own device.
+This project uses the **PC release** as its primary source target. Game files must remain local; this repository does not distribute the game.
 
 ## Before analysis
 
-- [ ] Obtain the game through a lawful source and keep proof of provenance.
-- [ ] Extract or dump files using a lawful, owner-controlled process.
-- [ ] Keep the original ISO and extracted game files outside this Git repository.
-- [ ] Do not upload console keys, firmware, title keys, game executables, copyrighted assets, or full disc images to GitHub Actions.
-- [ ] Record the exact edition/region, media type, and any title update used.
+- [ ] Obtain the PC game through a lawful source.
+- [ ] Keep the installer and extracted game files outside this Git repository.
+- [ ] Do not upload executables, copyrighted assets, activation material, or full game archives to GitHub Actions.
+- [ ] Record the exact edition/store, patch level, language/region, and installation source.
+- [ ] Back up the untouched installation before analysis.
 
 ## Local inventory to record (metadata only)
 
 - [ ] File names, sizes, and SHA-256 hashes.
-- [ ] Container type (disc image, extracted folder, GOD package, etc.).
-- [ ] Presence and names of XEX modules (do not commit the files).
-- [ ] XEX metadata: title ID, version, base address, entry point, imports/exports.
-- [ ] Presence of title updates or DLC required by the base game.
+- [ ] Main executable name (public references identify `SHIFT2U.exe`; verify locally).
+- [ ] PE machine type, PE32/PE32+ format, entry point, image base, sections, and subsystem.
+- [ ] Imported and delay-loaded DLLs/functions.
+- [ ] Dynamically loaded modules, if discoverable through static analysis.
+- [ ] Runtime dependencies and middleware versions (PhysX, FMOD, Bink, etc.).
+- [ ] BFF archive names, sizes, magic values, and format variants.
+- [ ] Configuration and save-data paths.
+- [ ] Tool names/versions and reproducible analysis steps.
 
 ## Safe report format
 
 Create a text-only report under `docs/game-build-notes/` containing:
-- game edition / region (no serial/account identifiers);
-- extraction tool name and version;
+- game edition/build and patch level;
+- extraction method and tool versions;
 - file inventory (names, sizes, hashes only);
-- XEX metadata and import list;
+- PE metadata and import list;
+- middleware/dependency inventory;
+- BFF/archive metadata;
 - errors and reproducible analysis steps.
 
 Do not include:
-- ISO/XEX contents or binary fragments;
-- encryption keys, console secrets, or firmware;
-- copyrighted audio, textures, models, video, or other game assets.
+- executable or DLL contents/binary fragments;
+- activation keys, credentials, or private account data;
+- copyrighted audio, textures, models, video, or other game assets;
+- complete proprietary archives.
 
 ## Why this is required
 
-The correct executable and module layout determine whether the chosen recompiler can analyze the title. Until the actual executable metadata is known, a Shift 2-specific recompiler configuration, function map, runtime shim, or Android package would be guesswork.
+The exact executable architecture and dependency graph determine whether x86-to-ARM64 translation is viable and which Windows, graphics, physics, audio, and video components need replacement. Until the actual PC build is inspected, a Shift 2-specific translation configuration or runtime shim would be guesswork.
