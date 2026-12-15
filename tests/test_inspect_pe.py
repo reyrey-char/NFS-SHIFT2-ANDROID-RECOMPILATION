@@ -94,6 +94,15 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["base_relocations"]["entries"], 1)
         self.assertEqual(result["base_relocations"]["types"], {"3": 1})
 
+    def test_detects_dynamic_loading_api_hints(self):
+        data = bytearray(make_pe32_with_import())
+        # Replace the synthetic import symbol with LoadLibraryW.
+        data[0x282:0x28E] = b"LoadLibraryW\0"
+        result = parse_pe(bytes(data))
+        self.assertEqual(len(result["dynamic_loading_hints"]), 1)
+        self.assertEqual(result["dynamic_loading_hints"][0]["dll"], "KERNEL32.dll")
+        self.assertEqual(result["dynamic_loading_hints"][0]["apis"], ["LoadLibraryW"])
+
     def test_reads_tls_callbacks(self):
         data = bytearray(make_pe32_with_import())
         optional = 0x98
