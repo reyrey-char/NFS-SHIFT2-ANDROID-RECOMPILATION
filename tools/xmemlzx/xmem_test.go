@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
-	"os"
 	"testing"
 
 	lzx "github.com/kentalee/go-lzx"
