@@ -105,3 +105,34 @@ jobs:
             bash scripts/build_xmem_lzx_harness.sh
           test -x "$RUNNER_TEMP/xmem_lzx_harness"
           "$RUNNER_TEMP/xmem_lzx_harness" --help 2>&1 | grep -q -- '--input-framing raw|xmem-blocks'
+
+  xmem-lzx-tests:
+    name: Test chunk-aware XMem decoder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source snapshot (SHA-256 Git repository compatible)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: tools/xmemlzx/go.sum
+      - name: Run validator tests and build
+        working-directory: tools/xmemlzx
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l *.go)"
+          go test -mod=readonly -v ./...
+          go vet -mod=readonly ./...
+          go build -mod=readonly -o "${RUNNER_TEMP}/xmemlzx" .
+          "${RUNNER_TEMP}/xmemlzx" -h >/dev/null
