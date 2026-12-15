@@ -53,3 +53,5 @@ The initial CI job only validates that the scaffold is present. It is **not** a 
 - [Project roadmap](docs/ROADMAP.md)
 
 The CI scaffold check verifies these documents exist. It does not download or build the game.
+
+- [Android platform feasibility and porting gaps](docs/ANDROID_PORTING_GAPS.md)
