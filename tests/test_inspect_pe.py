@@ -141,6 +141,33 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["architecture"], "x86_64")
         self.assertEqual(result["image_base"], 0x140000000)
 
+    def test_reads_pe32_plus_tls_callbacks(self):
+        data = bytearray(0x400)
+        data[0:2] = b"MZ"
+        struct.pack_into("<I", data, 0x3C, 0x80)
+        struct.pack_into("<I", data, 0x80, 0x00004550)
+        struct.pack_into("<HHIIIHH", data, 0x84, 0x8664, 1, 1700000002, 0, 0, 240, 0x0022)
+        optional = 0x98
+        image_base = 0x140000000
+        struct.pack_into("<H", data, optional, 0x20B)
+        struct.pack_into("<Q", data, optional + 24, image_base)
+        struct.pack_into("<I", data, optional + 108, 16)
+        struct.pack_into("<II", data, optional + 112 + 9 * 8, 0x1000, 40)
+        section = optional + 240
+        struct.pack_into("<8sIIII", data, section, b".rdata", 0x200, 0x1000, 0x200, 0x200)
+        struct.pack_into("<QQQQII", data, 0x200, 0, 0, 0, image_base + 0x1040, 0, 0)
+        struct.pack_into("<QQ", data, 0x240, image_base + 0x1150, 0)
+
+        result = parse_pe(bytes(data))
+        self.assertTrue(result["tls"]["present"])
+        self.assertEqual(result["tls"]["callbacks_table_rva"], 0x1040)
+        self.assertEqual(result["tls"]["callbacks"], [0x1150])
+
+    def test_rejects_optional_header_truncated_by_eof(self):
+        data = make_pe32_with_import()
+        with self.assertRaises(PEFormatError):
+            parse_pe(data[:0x98 + 100])
+
     def test_rejects_non_pe(self):
         with self.assertRaises(PEFormatError):
             parse_pe(b"not a windows executable")
