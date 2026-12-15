@@ -80,6 +80,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	expectedCRC := flags.String("expected-crc32", "", "optional expected CRC32 in hexadecimal")
 	windowBits := flags.Int("window-bits", 17, "LZX window bits (default 17)")
 	if err := flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
 		return 2
 	}
 	if *inputPath == "" || *outputPath == "" || *expectedSize == 0 || flags.NArg() != 0 {
