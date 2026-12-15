@@ -35,6 +35,9 @@ class InspectBFFV3Tests(unittest.TestCase):
         self.assertEqual(r["entries"][0]["compression"], "xmem")
         self.assertEqual(r["entries"][0]["extension"], "dds")
         self.assertFalse(r["assets_extracted"])
+        self.assertEqual(r["payload_layout"]["nonempty_payload_count"], 1)
+        self.assertEqual(r["payload_layout"]["overlap_count"], 0)
+        self.assertFalse(r["payload_layout"]["last_payload_ends_at_eof"])
 
     def test_rejects_unverified_signature_variant(self):
         b = bytearray(fixture()); b[:4] = b"PAK "
@@ -44,9 +47,24 @@ class InspectBFFV3Tests(unittest.TestCase):
         b = bytearray(fixture()); struct.pack_into("<I", b, 0x118, 0x2B)
         with self.assertRaisesRegex(BFFError, "index size mismatch"): inspect_bytes(bytes(b))
 
+    def test_rejects_payload_overlapping_metadata(self):
+        b = bytearray(fixture())
+        struct.pack_into("<Q", b, 0x138, 0x130)
+        with self.assertRaisesRegex(BFFError, "payload overlaps"): inspect_bytes(bytes(b))
+
     def test_rejects_data_out_of_bounds(self):
         b = bytearray(fixture()); struct.pack_into("<Q", b, 0x138, len(b)-1); struct.pack_into("<I", b, 0x140, 0x100)
         with self.assertRaisesRegex(BFFError, "data range exceeds"): inspect_bytes(bytes(b))
+
+    def test_reports_payload_alignment_and_eof(self):
+        b = bytearray(fixture())
+        offset = (len(b) + 15) & ~15
+        b.extend(bytes(offset - len(b)) + b"DATA")
+        struct.pack_into("<Q", b, 0x138, offset)
+        r = inspect_bytes(bytes(b))
+        self.assertEqual(r["payload_layout"]["aligned_16_byte_count"], 1)
+        self.assertEqual(r["payload_layout"]["maximum_payload_end"], len(b))
+        self.assertTrue(r["payload_layout"]["last_payload_ends_at_eof"])
 
     def test_rejects_name_out_of_bounds(self):
         b = bytearray(fixture()); names_base = 0x438 + 0x2A

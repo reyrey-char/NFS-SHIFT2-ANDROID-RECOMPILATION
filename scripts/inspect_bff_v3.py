@@ -52,7 +52,7 @@ def inspect_bytes(data: bytes, source: str = "<memory>") -> dict[str, Any]:
     if file_count * NAME_RECORD_SIZE > names_size:
         raise BFFError("name-reference table exceeds names region")
 
-    entries, counts = [], {}
+    entries, counts, ranges = [], {}, []
     for i in range(file_count):
         pos = HEADER_OFFSET + i * HEADER_SIZE
         offset = _u64(data, pos + 8, f"entry {i} data offset")
@@ -63,8 +63,12 @@ def inspect_bytes(data: bytes, source: str = "<memory>") -> dict[str, Any]:
         ext = data[pos + 38:pos + 42].split(b"\0", 1)[0].decode("ascii", errors="replace")
         if kind not in TYPE_NAMES:
             raise BFFError(f"entry {i} has unsupported compression type {kind}")
+        if offset < names_end:
+            raise BFFError(f"entry {i} payload overlaps the header/index/name metadata")
         if offset > len(data) or packed > len(data) - offset:
             raise BFFError(f"entry {i} data range exceeds file bounds")
+        if packed:
+            ranges.append((offset, offset + packed, i))
         name_record = names_base + i * NAME_RECORD_SIZE
         name_offset = _u64(data, name_record, f"entry {i} name offset")
         if name_offset < names_base or name_offset >= names_end:
@@ -81,12 +85,29 @@ def inspect_bytes(data: bytes, source: str = "<memory>") -> dict[str, Any]:
             "compressed_size": packed, "uncompressed_size": unpacked,
             "compression_type": kind, "compression": compression,
             "crc32": f"{crc:08x}", "extension": ext, "data_in_bounds": True})
+    ordered_ranges = sorted(ranges)
+    overlap_pairs = []
+    furthest_end, furthest_index = -1, None
+    for start, end, index in ordered_ranges:
+        if start < furthest_end:
+            overlap_pairs.append({"entry": index, "overlaps_entry": furthest_index})
+        if end > furthest_end:
+            furthest_end, furthest_index = end, index
+    payload_layout = {
+        "nonempty_payload_count": len(ranges),
+        "aligned_16_byte_count": sum(start % 16 == 0 for start, _, _ in ranges),
+        "overlap_count": len(overlap_pairs),
+        "overlaps": overlap_pairs,
+        "minimum_payload_offset": min((start for start, _, _ in ranges), default=None),
+        "maximum_payload_end": max((end for _, end, _ in ranges), default=None),
+        "last_payload_ends_at_eof": bool(ranges) and max(end for _, end, _ in ranges) == len(data),
+    }
     return {"schema_version": 1, "source": source, "file_size": len(data),
         "sha256": hashlib.sha256(data).hexdigest(), "signature_hex": signature.hex(),
         "signature_ascii": signature.decode("ascii", errors="replace"),
         "byte_order": "little", "version": version, "format_flag_0x12d": flag,
         "file_count": file_count, "index_offset": HEADER_OFFSET, "index_size": index_size,
-        "names_offset": names_base, "names_size": names_size, "compression_counts": counts,
+        "names_offset": names_base, "names_size": names_size, "compression_counts": counts, "payload_layout": payload_layout,
         "entries": entries, "metadata_validated": True, "assets_extracted": False,
         "limitations": ["Only observed version-3 little-endian archives with flag 0 are supported.",
             "No payload decompression is performed; XMem/Oodle codecs are not implemented.",

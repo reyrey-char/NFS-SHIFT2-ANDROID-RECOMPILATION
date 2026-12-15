@@ -33,6 +33,10 @@ Consistency checks passed on both samples:
 - every data offset plus compressed size stays within the source file;
 - extracted names and extension codes are readable and consistent with asset references.
 
+## Payload range validation
+
+The parser reports payload range count, 16-byte alignment count, overlaps, minimum offset, maximum end, and whether the final payload ends at EOF. It rejects payloads overlapping the parsed header/index/name metadata. Alignment and overlap remain observations, not universal assumptions about all BFF variants.
+
 ## Tool
 
 scripts/inspect_bff_v3.py parses the observed version-3 little-endian metadata variant and writes JSON.
