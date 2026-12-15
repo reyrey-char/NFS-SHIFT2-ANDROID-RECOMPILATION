@@ -1,15 +1,17 @@
 # Android application shell
 
-**Status: source scaffold added; APK build and device execution are pending CI verification.**
+**Status: diagnostic APK and native library build successfully in CI; physical-device execution is pending.**
 
 The root Gradle project and `:app` module provide a minimal Java Android application shell. It is restricted to `arm64-v8a`, uses Android API 24 as its minimum, and links the native CMake library under `android/native/`.
 
 When launched, the activity:
 - loads `libnfs2_android_probe.so`;
 - displays the native target string returned through JNI;
-- checks whether Android reports the Vulkan hardware-level feature.
+- queries the Vulkan loader API version;
+- creates a minimal Vulkan instance and enumerates physical devices;
+- displays each detected device's name, vendor/device IDs, API/driver versions, and whether an inspected queue family supports graphics.
 
-This feature check is only a coarse capability signal. It does not create a Vulkan instance or surface, enumerate a physical GPU, compile shaders, or render a frame.
+The probe does not create an Android surface or swapchain, test presentation support, compile shaders, or render a frame. The activity has not yet been verified on a physical Android device.
 
 ## Build
 
@@ -22,10 +24,10 @@ The workflow uploads the APK as a CI artifact if the build succeeds. No game exe
 
 ## Next validation
 
-1. Confirm the APK builds in CI.
-2. Install it on a physical ARM64 Android device.
-3. Confirm JNI library loading and target string.
-4. Query Vulkan instance/device capabilities and create an Android Vulkan surface.
+1. Install the CI APK on a physical ARM64 Android device.
+2. Confirm JNI library loading and inspect the Vulkan report for the device's actual GPU/driver.
+3. Extend the probe with extension, feature, memory, and present-queue queries.
+4. Create an Android Vulkan surface and swapchain.
 5. Render a simple test frame before attempting any game runtime integration.
 
 References:
