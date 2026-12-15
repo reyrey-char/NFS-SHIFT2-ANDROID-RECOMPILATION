@@ -256,3 +256,30 @@ Source: [vgmstream xnb_streamfile.h](https://github.com/vgmstream/vgmstream/blob
 The inspected libmspack `lzxd.c` reads an initial LZX stream header bit. If set, it reads a 32-bit Intel filesize; E8 post-processing is only applied when that value is nonzero and the decoder has marked the stream as containing the E8 symbol (or an uncompressed LZX block). The transform skips the final 10 bytes of each output frame and is limited to early frames. Therefore E8 is a concrete variable in the CAB experiment, but the CRC mismatches do not prove it is the cause. The public `cabextract` CLI does not provide a simple per-run switch to disable this transform.
 
 The next harness should preserve one decoder state across original XMem chunks and expose the Intel header/filesize and E8 decision. Compare transformed and untransformed output while holding framing, window, chunk order, and suffix bytes constant. Also test whether the decoder expects standard LZX or LZX-DELTA; do not change multiple variables in one experiment.
+
+## Decoder candidate audit: CHMLib and Xbox 360 LDI
+
+The vgmstream XNB wrapper points to the CHMLib LZX implementation (src/utils/lzx.c and lzx.h in vgmstream's source tree). This is a useful stateful block API reference, but it is **not yet an approved project dependency**:
+
+- CHMLib is distributed under LGPL-2.1. Its README records that Stuart Caie granted permission to re-license the LZX decompressor under LGPL for distribution with CHMLib; that permission should not be generalized into a permissive/MIT license for arbitrary extraction or reuse.
+- The decoder entry points lzx_init, lzx_decompress, lzx_reset, and lzx_teardown are exposed by CHMLib's internal src/lzx.h, not a stable public high-level CHM API.
+- vgmstream's optional XNB path sets a 16-bit window. Its matching block framing and stateful call pattern are valuable evidence, but neither the window size nor XNB-specific behavior is proof of Shift 2 compatibility.
+- Therefore do not copy lzx.c, vendor it, or make it part of the Android runtime until the exact source provenance, applicable permission, LGPL distribution obligations, and target window/stream semantics have been reviewed.
+
+References:
+- [CHMLib COPYING (LGPL-2.1)](https://github.com/jedwing/CHMLib/blob/master/COPYING)
+- [CHMLib README and LZX re-licensing note](https://github.com/sumatrapdfreader/chmlib/blob/master/README)
+- [CHMLib LZX header](https://github.com/sumatrapdfreader/chmlib/blob/master/src/lzx.h)
+- [vgmstream's pinned XNB wrapper](https://github.com/vgmstream/vgmstream/blob/cd98dc3337de202a7bf641a3e6e718546f1ecb99/src/meta/xnb_streamfile.h)
+
+A separate Xbox 360-oriented candidate also surfaced: [Xenia's LZX interface](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/cpu/lzx.h) is marked BSD-licensed and models the Xbox 360 kernel's LZX/LDI behavior. This is potentially useful for a comparison experiment, but its documented use is XEX normal-image/delta decompression, not the generic XMemDecompress path used by the PC BFF extractor. It must not be treated as a drop-in decoder without a format-level match.
+
+### Updated decoder selection decision
+
+No candidate is selected for integration yet. Keep the decoder experiment isolated from the Android runtime. The next investigation should compare the exact XMem default-codec semantics against:
+1. CHMLib's standard stateful LZX block API (with licensing constraints recorded above);
+2. Xenia's BSD Xbox 360 LDI implementation as a separate hypothesis, not an assumed equivalent;
+3. libmspack's public CAB API only as a control, because the existing CAB output sizes matched but both BFF CRCs failed.
+
+For each experiment, preserve original XMem chunk boundaries and suffix bytes, record window and reset configuration, expose Intel/E8 behavior where applicable, and require exact output length plus BFF CRC32 before calling a path compatible.
+
