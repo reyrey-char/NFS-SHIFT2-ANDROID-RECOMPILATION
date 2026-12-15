@@ -33,6 +33,7 @@ struct memory_file {
     size_t block_remaining;
     size_t source_bytes_consumed;
     size_t blocks_read;
+    uint64_t declared_block_output_total;
     int framing_error;
 };
 
@@ -400,6 +401,8 @@ int main(int argc, char **argv)
     printf("input_bytes_read=%zu\n", input_file.bytes_read);
     printf("source_bytes_consumed=%zu\n", input_file.source_bytes_consumed);
     printf("xmem_blocks_read=%zu\n", input_file.blocks_read);
+    printf("declared_block_output_total=%" PRIu64 "\n",
+           input_file.declared_block_output_total);
     printf("framing_error=%d\n", input_file.framing_error);
     printf("input_bytes_supplied=%zu\n", supplied_input_size);
     printf("expected_output_size=%" PRIu64 "\n", expected_size);
