@@ -20,7 +20,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [ ] Inventory actual runtime dependencies and dynamically loaded DLL targets using the exact PC build.
 - [x] Add static PE import hints for APIs commonly used to load or resolve DLLs dynamically.
 - [x] Add a conservative signature-only BFF inventory tool based on the public Shift-family QuickBMS script; do not infer platform or endianness from the signature alone.
-- [x] Record metadata-only reconnaissance for three user-supplied BFF samples (AUDIOMOVIES, AC_Cobra_427, Alpental); shared prefix and readable asset references documented, but index parsing remains open.\n- [ ] Validate BFF archive indexes and representative entry metadata against the exact PC build without committing copyrighted contents.
+- [x] Record metadata-only reconnaissance for three user-supplied BFF samples (AUDIOMOVIES, AC_Cobra_427, Alpental); shared prefix and readable asset references documented, but index parsing remains open.\n- [x] Parse and bounds-check version-3 BFF index/name metadata against two supplied PC samples; retain metadata-only JSON output.\n- [ ] Validate the parser against the AUDIOMOVIES sample and additional BFF variants; do not commit copyrighted contents.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
