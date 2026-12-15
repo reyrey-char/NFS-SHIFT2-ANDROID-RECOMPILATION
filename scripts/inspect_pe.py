@@ -61,6 +61,8 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "<HHIIIHH", coff
     )
     optional = coff + 20
+    if optional_size < 2 or optional + optional_size > len(data):
+        raise PEFormatError("optional header extends beyond file or is too small")
     magic = r.unpack("<H", optional)[0]
     if magic not in OPTIONAL_MAGIC:
         raise PEFormatError(f"unsupported optional-header magic 0x{magic:04X}")
