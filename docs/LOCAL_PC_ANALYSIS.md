@@ -22,14 +22,14 @@ On Windows PowerShell:
 py -3 scripts/inspect_pe.py "C:\Games\Shift 2" --output shift2-pe-report.json
 ```
 
-The scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata, and imported DLL/function names.
+The scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata, imported DLL/function names, and delay-load DLL/function names.
 
 The report does not contain executable bytes, section contents, game assets, activation data, or extracted archives. Review the report before sharing it; paths may disclose local usernames or directory names. Keep the report local unless you intentionally remove private path information.
 
 ## Limitations
 
 - This is a first-pass PE header/import-table reader, not a disassembler or dependency tracer.
-- Delay-load imports, dynamically loaded DLLs, exports, relocations, TLS callbacks, packed code, and runtime-loaded middleware are not yet inventoried.
+- Dynamically loaded DLLs, exports, relocations, TLS callbacks, packed code, and runtime-loaded middleware are not yet inventoried. Delay-load descriptors using both RVA-based and legacy VA-based fields are recognized, but unusual or malformed descriptors may be rejected.
 - An import list does not prove that every imported API is exercised during gameplay.
 - The parser is defensive but should not be treated as a security boundary for hostile files.
 - It does not unpack BFF archives or extract game content.
