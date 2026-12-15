@@ -19,7 +19,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Inventory PE exports, base-relocation metadata, and TLS callback RVAs with synthetic tests.
 - [ ] Inventory actual runtime dependencies and dynamically loaded DLL targets using the exact PC build.
 - [x] Add static PE import hints for APIs commonly used to load or resolve DLLs dynamically.
-- [x] Add a signature-only BFF inventory tool that distinguishes documented PC and Xbox 360 magic values.
+- [x] Add a conservative signature-only BFF inventory tool based on the public Shift-family QuickBMS script; do not infer platform or endianness from the signature alone.
 - [ ] Validate BFF archive indexes and representative entry metadata against the exact PC build without committing copyrighted contents.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
