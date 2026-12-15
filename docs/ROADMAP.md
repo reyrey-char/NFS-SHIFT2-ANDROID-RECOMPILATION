@@ -15,7 +15,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [ ] Record exact edition, patch level, language/region, file sizes, SHA-256 hashes, and tool versions.
 - [ ] Identify the main executable and all PE modules; verify machine type (expected x86/PE32, but inspect the actual build).
 - [x] Add a metadata-only PE32/PE32+ header and normal-import inventory tool with synthetic unit tests.
-- [x] Extend the metadata-only PE inspector to inventory normal and delay-load imports, with synthetic tests.\n- [ ] Inventory exported symbols, runtime dependencies, and dynamically loaded DLLs using the exact PC build.
+- [x] Extend the metadata-only PE inspector to inventory normal and delay-load imports, with synthetic tests.\n- [x] Inventory exported symbols, runtime dependencies, and dynamically loaded DLLs using the exact PC build.
 - [ ] Inventory BFF archives and representative asset metadata without committing copyrighted contents.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
