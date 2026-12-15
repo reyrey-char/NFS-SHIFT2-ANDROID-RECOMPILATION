@@ -94,3 +94,26 @@ This is the first inspected multi-block real entry and confirms that the candida
 ### Updated next validation gate
 
 Inspect another multi-block entry from a different BFF archive and at least one stored/uncompressed entry as a control. Then build or integrate a license-compatible native decoder harness, initially passing the complete extracted input including all five zero bytes. Verify exact output length and BFF CRC32 across single-block and multi-block entries before deciding how the suffix and block boundaries must be handled.
+
+
+## Stateful LZX decoder reference and portable candidate
+
+A second-party implementation reference was inspected in the RAGE Console Texture Editor's `Compression.LZX.pas`:
+- Its block reader matches the candidate framing used by `inspect_xmem_blocks.py`: a two-byte big-endian compressed size with an assumed 0x8000 output, or a five-byte `0xFF` header containing 16-bit big-endian output and compressed sizes.
+- In its active `Codec = 0` path it calls `LZXinit(17)` once, then loops over the framed chunks and calls `LZXdecompress(input, compressed_size, output, uncompressed_size)` for each chunk. It does not reinitialize the LZX state inside that loop.
+- The same source declares the XMem context APIs and includes a commented alternative using `XMemCreateDecompressionContext(XMEMCODEC_LZX, ..., XMEMCOMPRESS_STREAM)` plus `XMemDecompressStream`. This is useful corroborating context, but the active path depends on external DLLs not included in that source file.
+
+This reference therefore strengthens (but does not prove for Shift 2) the hypothesis that the 32 KiB chunks are sequential pieces of a stateful LZX stream. A decoder harness must preserve one decoder state across all chunks, feed only each chunk's compressed bytes in order, and request the corresponding output length. Do not reset the decoder per chunk unless a known-good reference proves that behavior.
+
+### Portable decoder candidate
+
+The upstream [libmspack LZX decoder](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/lzxd.c) is a candidate for a native harness. Its source identifies LGPL-2.1 licensing and exposes a stateful `lzxd_init` / `lzxd_decompress` / `lzxd_free` API. It supports regular LZX windows from 32 KiB to 2 MiB and output frames of 32 KiB, which is structurally compatible with the observed 0x8000 chunk size. It is not yet proven compatible with the exact XMem stream variant or its per-chunk wrapper; no project code has been copied or integrated.
+
+The first test should use a memory-backed input adapter that concatenates the extracted chunk payload bytes in order while omitting only the external size headers. Keep the five trailing zero bytes in the input for the initial test. Initialize one LZX decoder with window 17 and the exact total output length, then decode the full 1,061,564-byte stream. If the library API's frame/output behavior requires multiple calls, retain the same decoder object between calls. Record the actual decoder configuration, consumed compressed byte count, produced byte count, and CRC32. Compare against the BFF CRC32 `cbcbbd42`. A failed test is not proof the framing is wrong: verify the regular-LZX versus LZX-DELTA mode, Intel E8 transform behavior, input padding, and bitstream continuity before changing the format hypothesis.
+
+### Licensing and implementation guardrails
+
+- libmspack's LZX source is marked LGPL-2.1; any vendoring/integration must include the applicable license and notices and satisfy the selected linking/distribution model. Review the complete upstream license and dependency files before shipping.
+- Do not copy QuickBMS code (GPL-2.0) into the Android project.
+- Do not copy code from a repository whose applicable license has not been established.
+- Keep the first decoder harness separate from the Android runtime. Promote it into the NDK build only after it decodes multiple real entries with exact output lengths and CRC32 values.
