@@ -209,3 +209,32 @@ python -c 'from pathlib import Path; import zlib; p=(Path.home() / "storage/down
 ```
 
 A correct Alpental result must be exactly 1,061,564 bytes with CRC32 `cbcbbd42`. Repeat for Cobra using expected size 1,371,328 and CRC32 `6529a98d`. If the first CAB attempt fails, preserve its error output; a second controlled attempt can add 16 more zero bytes with `--extra-zero-padding 16`. A CAB parse error, decoder error, size mismatch, or CRC mismatch must be reported as a failed compatibility test, not silently treated as a framing failure.
+
+
+
+## Synthetic CAB experiment results and next discriminator
+
+The user ran the generated Alpental SGB and Cobra 427 FSB CAB files through Termux `cabextract`. Both CABs were accepted and extracted without errors, and both output lengths exactly matched the BFF declarations. However, the output CRC32 values did **not** match the BFF entry CRCs:
+
+| Entry | Output size | Expected CRC32 | Extracted CRC32 | Result |
+|---|---:|---|---|---|
+| Alpental SGB | 1,061,564 B | `cbcbbd42` | `1522755a` | size matches; content fails |
+| Cobra 427 FSB | 1,371,328 B | `6529a98d` | `666d4daf` | size matches; content fails |
+
+This is evidence that CAB parsing and output sizing work, **not** evidence that the synthetic CAB represents the original XMem stream correctly. Do not mark decompression or CRC validation complete, and do not add arbitrary zero padding as the next default action.
+
+### Leading decoder-mode hypothesis: Intel E8 transform
+
+The libmspack LZX implementation reads a one-bit stream header indicating whether an Intel filesize follows. It applies the Intel E8 post-processing only when that filesize is nonzero, an E8 symbol was observed, and the frame is within the transform's range. This behavior is visible in the upstream `lzxd.c` implementation: [libmspack lzxd.c](https://github.com/kyz/libmspack/blob/master/libmspack/mspack/lzxd.c).
+
+Because CAB extraction produced the exact output lengths but incorrect CRCs, the E8 transform is now a concrete hypothesis to test—not a proven cause. Other remaining possibilities include regular LZX versus XMem-specific LZX mode, window/configuration mismatch, chunk boundary/alignment semantics, and suffix handling.
+
+### Next decoder experiment
+
+1. Preserve the current CAB results as a failed compatibility test; do not overwrite them.
+2. Use a decoder harness that can report the LZX Intel header/filesize and expose whether E8 post-processing ran.
+3. Compare otherwise-identical decoding with E8 post-processing enabled versus disabled, without changing the compressed bytes or block order.
+4. Record exact output length, CRC32, decoder error, consumed input, and whether the E8 transform ran for both real entries.
+5. Only after that, isolate regular LZX versus LZX-DELTA, reset behavior, and trailing-zero handling.
+
+The public CAB experiment is therefore complete as a structural test but failed the content-integrity gate. No decoder has yet produced a BFF-CRC-matching output.

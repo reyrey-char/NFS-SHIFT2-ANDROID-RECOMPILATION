@@ -35,3 +35,7 @@ shift2-inventory*.json
 
 # Local BFF signature reports can contain private installation paths
 *-bff-report.json
+
+# Python local caches
+__pycache__/
+*.py[cod]
