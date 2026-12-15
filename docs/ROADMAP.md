@@ -14,7 +14,8 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [ ] Obtain the PC game through a lawful source and keep installer/game files outside Git.
 - [ ] Record exact edition, patch level, language/region, file sizes, SHA-256 hashes, and tool versions.
 - [ ] Identify the main executable and all PE modules; verify machine type (expected x86/PE32, but inspect the actual build).
-- [ ] Inventory PE imports, delay-load imports, exported symbols, runtime dependencies, and loaded modules.
+- [x] Add a metadata-only PE32/PE32+ header and normal-import inventory tool with synthetic unit tests.
+- [ ] Inventory delay-load imports, exported symbols, runtime dependencies, and dynamically loaded DLLs using the exact PC build.
 - [ ] Inventory BFF archives and representative asset metadata without committing copyrighted contents.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
