@@ -13,7 +13,7 @@ The script supports stored, zlib, XMem, and Oodle compression branches.
 
 ## Direct sample validation
 
-The parser was run against the exact local samples AC_Cobra_427.bff and Alpental.bff.
+The parser was run against the exact local samples AC_Cobra_427.bff and Alpental.bff. The current parser also emits per-archive payload layout statistics and rejects payload ranges that overlap the parsed metadata region.
 
 | Field | AC_Cobra_427 | Alpental |
 |---|---:|---:|
@@ -49,7 +49,7 @@ Tests use a synthetic archive fixture and cover valid metadata, index-size misma
 ## Remaining work
 
 - Re-run against AUDIOMOVIES.bff; that binary was not mounted in the current analysis runtime.
-- Verify overlap/alignment rules across all entries.
+- Payload range statistics (overlap/alignment/EOF) are emitted by the parser; broader variants still need validation.
 - Implement and independently validate XMem decompression before extraction.
 - Decode MEB/BMT and track-specific asset formats only after the archive layer is stable.
 

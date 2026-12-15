@@ -10,50 +10,47 @@ The public [nfsshift.bms](https://aluigi.altervista.org/bms/nfsshift.bms) script
 - `SIZE`: expected uncompressed size;
 - `TYPE`: compression selector.
 
-For `TYPE == 2`, the script selects `XMemDecompress` and calls the equivalent of:
-```text
-clog NAME OFFSET ZSIZE SIZE
-```
-The observed PC samples have `X12d == 0`, so the script's X12d encryption adjustment is not enabled for these files.
+For `TYPE == 2`, the script selects `XMemDecompress` and calls the equivalent of `clog NAME OFFSET ZSIZE SIZE`. The observed PC samples have `X12d == 0`, so the script's X12d encryption adjustment is not enabled for these files.
 
 ## QuickBMS implementation findings
 
-The public QuickBMS source repository identifies itself as GPL-2.0. Its `unz.c` contains `unxmemlzx`. The generic/raw XMem path:
-- creates an XMem decompression context using the default codec and no explicit codec parameters (unless an optional dictionary/parameter string is supplied);
-- passes the expected output buffer size to `XMemDecompress`;
-- adds `MYALLOC_ZEROES` (16 bytes) to the compressed input length, a compatibility workaround documented in the source;
+The public [QuickBMS source](https://github.com/mistydemeo/quickbms/blob/master/unz.c) contains `unxmemlzx`. Its generic/raw XMem path:
+- creates an `XMEMCODEC_DEFAULT` decompression context;
+- passes no explicit codec parameters unless a dictionary parameter is supplied;
+- passes the expected output capacity to `XMemDecompress`;
+- adds 16 zero-padding bytes to the compressed input length;
 - destroys the decompression context after the call.
 
-Important platform limitation: in the inspected source revision, this generic XMem path is guarded by `WIN32`; the non-Windows branch reports that XMemDecompress is only implemented on Windows. Therefore, compiling QuickBMS or using libmspack's LZX decoder alone does not automatically provide a compatible Android decoder.
-
-The same function also recognizes other XCompress wrapper headers (including LZX-native and decode-segment forms). Those are separate framing paths and must not be assumed to describe the raw TYPE=2 payloads in these BFF files.
+In the inspected source, this path is guarded by `WIN32`; the non-Windows branch reports that XMemDecompress is implemented only on Windows. QuickBMS is GPL-2.0, so its implementation must not be copied into this project without resolving the applicable license obligations.
 
 ## Direct payload observations
 
-The smallest TYPE=2 entries in both supplied samples were inspected as raw bytes:
-- AC Cobra sample: `vehicles\\ac_cobra_427\\ac_cobra_427_turbo.aud`, compressed size 254 bytes, expected output 915 bytes; payload begins `ff 03 93 00 f4 00 10 32...`.
-- Alpental sample: `tracks\\alpental\\occluderheight03.meb`, compressed size 234 bytes, expected output 368 bytes; payload begins `ff 01 70 00 e0 00 10 01...`.
+The smallest TYPE=2 entries previously sampled were:
+- AC Cobra: `vehicles\\ac_cobra_427\\ac_cobra_427_turbo.aud`, compressed size 254 bytes, expected output 915 bytes; prefix `ff 03 93 00 f4 00 10 32...`.
+- Alpental: `tracks\\alpental\\occluderheight03.meb`, compressed size 234 bytes, expected output 368 bytes; prefix `ff 01 70 00 e0 00 10 01...`.
 
-These prefixes are recorded as observations only. They have not been decoded or proven to be standalone LZX streams.
+These prefixes have not been decoded or proven to be standalone LZX streams.
 
-## Licensing and implementation decision
+## Cross-platform LZX candidate
 
-QuickBMS is GPL-2.0. Do not copy `unz.c` or port its implementation into the Android application without first deciding how the repository and distributed app will satisfy the applicable license obligations. Prefer evaluating a separately licensed, auditable implementation or a clean-room implementation against known-good decoded outputs.
+[Unleashed Recomp for Android](https://github.com/sansnope/unleashedrecomp-android) includes `tools/x_decompress/x_decompress.cpp`, an Android-oriented C++ utility using libmspack's `lzxd.c`. Its wrapper expects an Xbox XCompress container header with signature `0xFF512EE` and explicit window/block/size fields.
+
+This is a useful native LZX dependency and build reference, but **not a drop-in BFF decoder**: the BFF TYPE=2 path is passed directly to the generic XMemDecompress API using the BFF entry sizes. The observed BFF payload prefixes do not establish that the XCompress wrapper header is present. Do not adapt it by guesswork.
 
 ## Decoder acceptance criteria
 
-Before integrating a decoder:
-1. Confirm the exact raw TYPE=2 stream framing used by these BFF payloads.
-2. Establish the required LZX window/partition parameters and whether streams are independent per entry.
-3. Add bounded input/output handling; never trust BFF sizes without caps and checked arithmetic.
-4. Apply the 16-byte input padding only in a private padded buffer; never write beyond the source archive or mutate it.
-5. Verify exact decompressed output length and CRC32 for multiple entries from both archives.
-6. Test malformed/truncated streams and oversized output declarations.
-7. Confirm the implementation license is compatible with the intended Android distribution.
+1. Confirm the exact raw TYPE=2 stream framing used by these BFF entries.
+2. Obtain a known-good decompressed output for a small entry from an independent compatible decoder.
+3. Establish LZX window/partition parameters and whether each entry is an independent stream.
+4. Add bounded input/output handling and checked arithmetic; never trust BFF sizes without caps.
+5. Apply the 16-byte input padding only in a private zero-filled buffer.
+6. Verify exact decompressed output length and CRC32 for multiple entries from both archives.
+7. Test malformed/truncated streams and oversized output declarations.
+8. Confirm dependency licensing is compatible with the Android distribution.
 
 ## References
 
 - [NFS Shift / Shift 2 BFF QuickBMS script](https://aluigi.altervista.org/bms/nfsshift.bms)
-- [QuickBMS source repository](https://github.com/mistydemeo/quickbms)
-- [QuickBMS XMem implementation](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
+- [QuickBMS source and XMem implementation](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
+- [Unleashed Recomp Android LZX utility](https://github.com/sansnope/unleashedrecomp-android/blob/f65c40ba2788ebd7318361670bcbb82cfdef6ae8/tools/x_decompress/x_decompress.cpp)
 - [XMemDecompress padding discussion](https://www.zenhax.com/viewtopic.php@t=15851.html)
