@@ -69,7 +69,10 @@ def parse_pe(data: bytes) -> dict[str, Any]:
     entry_rva = r.unpack("<I", optional + 16)[0]
     directory_offset = optional + (112 if is_pe32_plus else 96)
     number_dirs_offset = optional + (108 if is_pe32_plus else 92)
-    number_dirs = r.unpack("<I", number_dirs_offset)[0]
+    minimum_optional = 112 if is_pe32_plus else 96
+    if optional_size < minimum_optional:
+        raise PEFormatError("optional header is too small for data directories")
+    number_dirs = min(r.unpack("<I", number_dirs_offset)[0], (optional_size - minimum_optional) // 8)
     directories = []
     for index in range(min(number_dirs, 16)):
         directories.append(r.unpack("<II", directory_offset + index * 8))
@@ -103,35 +106,71 @@ def parse_pe(data: bytes) -> dict[str, Any]:
             return rva
         raise PEFormatError(f"RVA 0x{rva:X} is not mapped by a section")
 
+    width = 8 if is_pe32_plus else 4
+    ordinal_mask = 1 << (width * 8 - 1)
+
+    def read_thunks(thunk_rva: int) -> list[dict[str, Any]]:
+        thunk_offset = rva_to_offset(thunk_rva)
+        symbols = []
+        for item_index in range(MAX_IMPORTS):
+            thunk = r.unpack("<Q" if is_pe32_plus else "<I", thunk_offset + item_index * width)[0]
+            if thunk == 0:
+                return symbols
+            if thunk & ordinal_mask:
+                symbols.append({"ordinal": thunk & 0xFFFF})
+            else:
+                hint_name = rva_to_offset(thunk & (ordinal_mask - 1))
+                hint = r.unpack("<H", hint_name)[0]
+                symbols.append({"name": r.cstring(hint_name + 2), "hint": hint})
+        raise PEFormatError("import thunk limit exceeded")
+
     imports: list[dict[str, Any]] = []
     if len(directories) > 1:
         import_rva, import_size = directories[1]
         if import_rva and import_size:
             descriptor = rva_to_offset(import_rva)
-            width = 8 if is_pe32_plus else 4
-            ordinal_mask = 1 << (width * 8 - 1)
             for _ in range(min(import_size // 20 + 1, MAX_IMPORTS)):
                 oft, _time, _chain, name_rva, first_thunk = r.unpack("<IIIII", descriptor)
                 if not any((oft, name_rva, first_thunk)):
                     break
                 dll_name = r.cstring(rva_to_offset(name_rva))
-                thunk_rva = oft or first_thunk
-                thunk_offset = rva_to_offset(thunk_rva)
-                symbols = []
-                for item_index in range(MAX_IMPORTS):
-                    thunk = r.unpack("<Q" if is_pe32_plus else "<I", thunk_offset + item_index * width)[0]
-                    if thunk == 0:
-                        break
-                    if thunk & ordinal_mask:
-                        symbols.append({"ordinal": thunk & 0xFFFF})
-                    else:
-                        hint_name = rva_to_offset(thunk & (ordinal_mask - 1))
-                        hint = r.unpack("<H", hint_name)[0]
-                        symbols.append({"name": r.cstring(hint_name + 2), "hint": hint})
-                imports.append({"dll": dll_name, "symbols": symbols})
+                imports.append({"dll": dll_name, "symbols": read_thunks(oft or first_thunk)})
                 descriptor += 20
             else:
                 raise PEFormatError("import descriptor limit exceeded")
+
+    delay_imports: list[dict[str, Any]] = []
+    if len(directories) > 13:
+        delay_rva, delay_size = directories[13]
+        if delay_rva and delay_size:
+            descriptor = rva_to_offset(delay_rva)
+            for _ in range(min(delay_size // 32 + 1, MAX_IMPORTS)):
+                (attributes, name_value, _module_handle, iat_value, int_value,
+                 _bound_iat, _unload_iat, timestamp_value) = r.unpack("<IIIIIIII", descriptor)
+                if not any((attributes, name_value, iat_value, int_value, timestamp_value)):
+                    break
+                # grAttrs bit 0 means descriptor fields are RVAs; otherwise they are VAs.
+                def delay_value_to_rva(value: int) -> int:
+                    if value == 0:
+                        return 0
+                    if attributes & 1:
+                        return value
+                    if value < image_base:
+                        raise PEFormatError("delay-import VA is below image base")
+                    return value - image_base
+
+                name_rva = delay_value_to_rva(name_value)
+                thunk_rva = delay_value_to_rva(int_value or iat_value)
+                if not name_rva or not thunk_rva:
+                    raise PEFormatError("delay-import descriptor is missing name or thunk table")
+                delay_imports.append({
+                    "dll": r.cstring(rva_to_offset(name_rva)),
+                    "symbols": read_thunks(thunk_rva),
+                    "attributes": f"0x{attributes:08X}",
+                })
+                descriptor += 32
+            else:
+                raise PEFormatError("delay-import descriptor limit exceeded")
 
     return {
         "format": OPTIONAL_MAGIC[magic],
@@ -143,6 +182,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "entry_point_rva": entry_rva,
         "sections": sections,
         "imports": imports,
+        "delay_imports": delay_imports,
     }
 
 
