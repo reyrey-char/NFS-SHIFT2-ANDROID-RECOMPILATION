@@ -54,6 +54,22 @@ class ParsePETests(unittest.TestCase):
         self.assertEqual(result["delay_imports"][0]["symbols"][0]["name"], "FMOD_System")
         self.assertEqual(result["delay_imports"][0]["symbols"][0]["hint"], 7)
 
+    def test_reads_legacy_va_based_delay_imports(self):
+        data = bytearray(make_pe32_with_import())
+        optional = 0x98
+        struct.pack_into("<II", data, optional + 96 + 13 * 8, 0x10A0, 64)
+        # grAttrs=0: name and INT fields are VAs based on image base 0x400000.
+        struct.pack_into("<IIIIIIII", data, 0x2A0, 0, 0x4010E0, 0, 0x401100,
+                         0x401100, 0, 0, 0)
+        data[0x2E0:0x2EC] = b"FMODL32.dll\\0"
+        struct.pack_into("<II", data, 0x300, 0x1120, 0)
+        struct.pack_into("<H", data, 0x320, 3)
+        data[0x322:0x32E] = b"FMOD_System\\0"
+
+        result = parse_pe(bytes(data))
+        self.assertEqual(result["delay_imports"][0]["dll"], "FMODL32.dll")
+        self.assertEqual(result["delay_imports"][0]["symbols"][0]["name"], "FMOD_System")
+
     def test_reads_exports_and_relocation_summary(self):
         data = bytearray(make_pe32_with_import())
         optional = 0x98
