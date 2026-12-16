@@ -1,6 +1,8 @@
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
+#include <vector>
 
 #include <jni.h>
 #include <vulkan/vulkan.h>
@@ -14,6 +16,42 @@ static_assert(sizeof(void*) == 8, "Expected a 64-bit Android target.");
 extern "C" __attribute__((visibility("default")))
 std::uint32_t nfs2_android_probe_version() {
     return 2;
+}
+
+static bool has_instance_extension(const char* wanted) {
+    std::uint32_t count = 0;
+    if (vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr) != VK_SUCCESS) {
+        return false;
+    }
+    std::vector<VkExtensionProperties> extensions(count);
+    if (vkEnumerateInstanceExtensionProperties(
+            nullptr, &count, extensions.data()) != VK_SUCCESS) {
+        return false;
+    }
+    for (const auto& extension : extensions) {
+        if (std::strcmp(extension.extensionName, wanted) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool has_device_extension(VkPhysicalDevice device, const char* wanted) {
+    std::uint32_t count = 0;
+    if (vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr) != VK_SUCCESS) {
+        return false;
+    }
+    std::vector<VkExtensionProperties> extensions(count);
+    if (vkEnumerateDeviceExtensionProperties(
+            device, nullptr, &count, extensions.data()) != VK_SUCCESS) {
+        return false;
+    }
+    for (const auto& extension : extensions) {
+        if (std::strcmp(extension.extensionName, wanted) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 extern "C" __attribute__((visibility("default")))
@@ -45,9 +83,23 @@ static std::string vulkan_report() {
     app_info.engineVersion = 1;
     app_info.apiVersion = loader_version;
 
+    const bool surface_extension = has_instance_extension("VK_KHR_surface");
+    const bool android_surface_extension =
+        has_instance_extension("VK_KHR_android_surface");
+    const char* surface_extensions[] = {
+        "VK_KHR_surface",
+        "VK_KHR_android_surface",
+    };
+    const bool can_enable_android_surface =
+        surface_extension && android_surface_extension;
+
     VkInstanceCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     create_info.pApplicationInfo = &app_info;
+    if (can_enable_android_surface) {
+        create_info.enabledExtensionCount = 2;
+        create_info.ppEnabledExtensionNames = surface_extensions;
+    }
 
     VkInstance instance = VK_NULL_HANDLE;
     const VkResult create_result =
@@ -64,6 +116,10 @@ static std::string vulkan_report() {
         static_cast<int>(create_result));
 
     std::string report(buffer);
+    report += "VK_KHR_surface: ";
+    report += surface_extension ? "available\\n" : "unavailable\\n";
+    report += "VK_KHR_android_surface: ";
+    report += android_surface_extension ? "available\\n" : "unavailable\\n";
     if (create_result != VK_SUCCESS) {
         report += "Instance creation failed; check device Vulkan support and driver.";
         return report;
@@ -115,6 +171,10 @@ static std::string vulkan_report() {
             VK_VERSION_PATCH(properties.apiVersion),
             properties.driverVersion);
         report += line;
+        report += "  VK_KHR_swapchain: ";
+        report += has_device_extension(devices[i], "VK_KHR_swapchain")
+            ? "available\\n"
+            : "unavailable\\n";
 
         std::uint32_t queue_count = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(
