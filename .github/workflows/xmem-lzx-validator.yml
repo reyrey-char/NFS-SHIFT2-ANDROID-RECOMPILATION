@@ -54,3 +54,14 @@ jobs:
           go vet -mod=readonly ./...
           go build -mod=readonly -o "${RUNNER_TEMP}/xmemlzx" .
           "${RUNNER_TEMP}/xmemlzx" -h >/dev/null
+
+          set +e
+          cli_output="$("${RUNNER_TEMP}/xmemlzx" \
+            -in "${RUNNER_TEMP}/missing.xmem" \
+            -out "${RUNNER_TEMP}/unused.bin" \
+            -expected-size 1 2>&1)"
+          cli_status=$?
+          set -e
+
+          test "${cli_status}" -eq 1
+          grep -F "read input:" <<<"${cli_output}"
