@@ -48,7 +48,7 @@ func TestParseXMemShortAndExtendedBlocks(t *testing.T) {
 	input := []byte{
 		0x00, 0x02, 0xaa, 0xbb, // short: 2 compressed, 32 KiB output
 		0xff, 0x00, 0x03, 0x00, 0x02, 0xcc, 0xdd, // extended: 3 output, 2 compressed
-		0, 0, 0, 0, 0, // mandatory extended suffix
+		0x4c, 0x71, 0xc8, 0x84, 0x1d, // preserve non-zero suffix bytes
 	}
 	blocks, err := parseXMemBlocks(input)
 	if err != nil {
@@ -60,7 +60,7 @@ func TestParseXMemShortAndExtendedBlocks(t *testing.T) {
 	if blocks[0].OutputSize != 0x8000 || blocks[0].Extended || !bytes.Equal(blocks[0].Payload, []byte{0xaa, 0xbb}) {
 		t.Fatalf("short block parsed incorrectly: %+v", blocks[0])
 	}
-	if blocks[1].OutputSize != 3 || !blocks[1].Extended || !bytes.Equal(blocks[1].Payload, []byte{0xcc, 0xdd}) {
+	if blocks[1].OutputSize != 3 || !blocks[1].Extended || !bytes.Equal(blocks[1].Payload, []byte{0xcc, 0xdd}) || !bytes.Equal(blocks[1].Trailer, []byte{0x4c, 0x71, 0xc8, 0x84, 0x1d}) {
 		t.Fatalf("extended block parsed incorrectly: %+v", blocks[1])
 	}
 }
