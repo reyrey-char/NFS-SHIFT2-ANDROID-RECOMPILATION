@@ -12,9 +12,12 @@ https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed
 A deliberately small native library under `android/native/`:
 - builds with Android NDK r27c and CMake for `arm64-v8a`;
 - links the Android Vulkan loader;
-- creates a minimal Vulkan instance;
-- enumerates physical devices and reports GPU/API/driver details;
+- checks and enables `VK_KHR_surface` plus `VK_KHR_android_surface` when both are available;
+- creates a minimal Vulkan instance and enumerates physical devices;
+- reports GPU/API/driver details and per-device `VK_KHR_swapchain` availability;
 - checks for a graphics queue family.
+
+This is extension discovery only; it does not create an Android surface, query present support, create a logical device/swapchain, or present a frame.
 
 The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow packages it into a diagnostic APK. Neither workflow compiles game code, translates x86 instructions, provides Windows APIs, or ports Direct3D 9.
 

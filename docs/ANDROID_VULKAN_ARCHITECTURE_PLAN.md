@@ -51,7 +51,7 @@ The current native probe:
 
 The probe does not yet create a surface or prove present support.
 
-It does not enumerate all extensions/features, create an Android surface/swapchain, or render a frame.
+It does not enumerate every instance/device extension or feature, create an Android surface or swapchain, query present support, or render a frame.
 
 Acceptance: CI builds the ARM64 native library, and a physical Android device produces a readable capability report.
 
