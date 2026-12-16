@@ -55,6 +55,19 @@ References:
 - [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
 - [go-lzx v1.0.0 block.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/block.go)
 
+### Intel E8 header check against the supplied samples
+
+The two raw XMem files are available in the personal Library and were re-parsed locally without modifying them. In each file, the first XMem block uses the short two-byte header, so the LZX stream begins at byte offset 2. The first LZX 16-bit little-endian word is `1e20` for Alpental and `1120` for Cobra. LZX reads the most-significant bit of that word first; the optional Intel file-size flag is therefore zero in both samples.
+
+This confirms that these two streams do not declare an Intel file size in the LZX stream header. Keeping `IntelE8Disabled` in the current validator configuration is consistent with the observed samples; toggling E8 is not a supported explanation for their CRC mismatch.
+
+| Sample | First payload bytes | Intel file-size flag |
+|---|---|---:|
+| Alpental SGB | `1e20a96fb54c0050` | 0 |
+| Cobra 427 FSB | `1120e7d1711b0030` | 0 |
+
+This only rules out a declared Intel E8 transform for these samples. It does not validate the remaining LZX decoding semantics or replace the CRC acceptance test.
+
 ### 5. Independent decoder candidate
 
 The project now has an offline validator under `tools/xmemlzx/`. It uses the published MIT module [kentalee/go-lzx v1.0.0](https://github.com/kentalee/go-lzx/tree/v1.0.0), specifically its stateful `ChunkDecoder` API.
