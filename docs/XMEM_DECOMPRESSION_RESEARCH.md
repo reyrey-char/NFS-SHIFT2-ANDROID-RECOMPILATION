@@ -404,15 +404,13 @@ Primary source inspected: [QuickBMS unmspack.c](https://github.com/littlebigbug/
 
 ## Re-audit of user-supplied raw samples (2026-12-16)
 
-The two raw files attached for direct inspection were parsed independently from byte offset 0 through EOF. The block-size fields and total declared output sizes are internally consistent, but the five bytes following the final extended block are **not zero-filled** in these attached files. This corrects the earlier notes in this document that described the suffix as five zero bytes; those observations do not match the currently attached sample bytes.
+The two attached raw files were parsed independently from byte offset 0 through EOF. The correct extended-block layout is a five-byte header, followed by the declared compressed payload, followed by a five-byte trailer. An earlier inspection mistakenly read the first five bytes *after the header* as the trailer; those bytes are actually the beginning of the compressed payload. That mistaken interpretation is withdrawn.
 
-| Sample | Input bytes | Blocks | Declared output | Final extended-block suffix |
-|---|---:|---:|---:|---|
-| Alpental SGB | 212,732 | 33 | 1,061,564 | `4c71c8841d` |
-| AC Cobra 427 FSB | 1,010,178 | 42 | 1,371,328 | `f38156bb02` |
+| Sample | Input bytes | Blocks | Declared output | Final compressed payload | Final trailer |
+|---|---:|---:|---:|---:|---|
+| Alpental SGB | 212,732 | 33 | 1,061,564 | 1,968 bytes | `0000000000` |
+| AC Cobra 427 FSB | 1,010,178 | 42 | 1,371,328 | 18,534 bytes | `0000000000` |
 
-Both files are consumed exactly by the candidate framing parser (no bytes remain after the final five-byte suffix). The suffix values above are observations only. Their semantic role is unresolved: do not silently call them zero padding, discard them as proven irrelevant, or assume they are part of the LZX bitstream without a controlled decode comparison.
-
-The current Go validator's `parseXMemBlocks` excludes these five bytes from the final block's `Payload` and advances past them. Consequently, a CRC mismatch from this validator would not yet distinguish a wrong LZX mode/state model from an incorrect interpretation of these final five bytes. A follow-up decoder experiment must compare explicitly documented suffix handling while holding all other parameters fixed.
+Both files are consumed exactly by the candidate framing parser, including the final five-byte zero trailer. The five-byte trailer is preserved as framing metadata by the Go validator and is not passed to the LZX decoder. The earlier non-zero values `4c71c8841d` and `f38156bb02` are compressed payload prefixes, not trailers.
 
 **Acceptance status remains unchanged:** neither sample has a verified decoder output matching its BFF CRC32 (`cbcbbd42` and `6529a98d`). Framing and declared-size consistency are not decompression validation.
