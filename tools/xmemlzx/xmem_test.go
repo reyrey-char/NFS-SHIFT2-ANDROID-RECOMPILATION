@@ -10,7 +10,7 @@ import (
 
 func TestRunAcceptsArgumentsWithOrWithoutExecutable(t *testing.T) {
 	tests := []struct {
-		name string
+		name  string
 		argv0 string
 	}{
 		{name: "without executable"},
