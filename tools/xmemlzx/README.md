@@ -11,7 +11,9 @@ The parser handles:
 
 The decoder keeps one LZX context for the entry and supplies each XMem payload
 as a separate chunk. This resets the bit reader at every XMem boundary while
-retaining LZX history and block state.
+retaining LZX history and block state. It also supplies the two actual bytes
+immediately following each compressed payload as bit-reader lookahead, matching
+the adjacent-memory overread permitted by the OpenAssetTools reference decoder.
 
 Build and test:
 
@@ -28,9 +30,11 @@ Decode a locally extracted BFF entry (keep game data outside Git):
   -expected-size 1371328 -expected-crc32 6529a98d
 ```
 
-A zero exit status with `crc_match=true` is required before this decoder can be
-considered compatible with the known sample. The Alpental target is
-`1061564` bytes and CRC32 `cbcbbd42`.
+The CRC values currently used in examples (`6529a98d` for Cobra and `cbcbbd42`
+for Alpental) are provisional candidate targets; their independent provenance
+has not yet been established. Do not treat a match or mismatch against them as
+final compatibility proof until the CRC source is verified. The declared output
+sizes are `1371328` bytes for Cobra and `1061564` bytes for Alpental.
 
 CI also smoke-tests the built executable with valid flags and a deliberately
 missing input file, ensuring argument parsing reaches file I/O rather than

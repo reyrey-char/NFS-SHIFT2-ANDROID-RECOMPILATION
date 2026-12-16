@@ -6,7 +6,7 @@
 
 The existing diagnostic harness preserves XMem compressed-payload read boundaries, but it still presents all payloads to libmspack as one continuous LZX bitstream. That is not equivalent to the per-XMem-block decoder lifecycle used by the NFS/Shift-family reference implementation inspected here.
 
-The earlier exact-size / wrong-CRC result from the libmspack harness is explained by a confirmed lifecycle mismatch: it treated the entry as one continuous bitstream instead of starting a fresh bit-reader for each XMem block. The source-level lifecycle used by OpenAssetTools is now confirmed, and the go-lzx `ChunkDecoder` follows the same high-level boundary model. This removes one major uncertainty, but does **not** establish decoder compatibility; both real BFF CRCs remain the acceptance gate.
+The earlier exact-size / wrong-CRC result from the libmspack harness is explained by a confirmed lifecycle mismatch: it treated the entry as one continuous bitstream instead of starting a fresh bit-reader for each XMem block. The source-level lifecycle used by OpenAssetTools is now confirmed, and the go-lzx `ChunkDecoder` follows the same high-level boundary model. This removes one major uncertainty, but does **not** establish decoder compatibility; the two candidate CRC values remain unverified until their provenance is independently established.
 
 ## Evidence
 
@@ -79,9 +79,9 @@ The module API is designed for a single LZX stream supplied as independent conta
 - two virtual zero bytes are supplied for final bit reads;
 - Intel E8 translation is disabled explicitly for this raw XMem validation path.
 
-This is a promising match for the observed OpenAssetTools lifecycle. It is not yet considered compatible with the game's XMem streams until both real sample CRCs match.
+This is a promising match for the observed OpenAssetTools lifecycle. It is not yet considered compatible with the game's XMem streams until both independently sourced sample CRCs match.
 
-The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each payload with one persistent `ChunkDecoder`. The dependency is pinned in `go.mod` and `go.sum`; no third-party source is vendored.
+The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each payload with one persistent `ChunkDecoder`. It also supplies the two bytes immediately following each compressed payload as lookahead. This mirrors the reference C implementation's 16-bit refill behavior, which can read up to two bytes beyond `srcSize` from the contiguous XMem input (the extended suffix or next block header). go-lzx otherwise supplies virtual zero padding, which is not byte-for-byte equivalent when adjacent input bytes are nonzero. The dependency is pinned in `go.mod` and `go.sum`; no third-party source is vendored.
 
 ### 6. Synthetic coverage
 
@@ -95,12 +95,12 @@ The synthetic test is a lifecycle check, not proof of compatibility with the rea
 
 ## Current measured baseline
 
-| Sample | XMem blocks | Declared output total | Actual output | Current libmspack CRC | BFF CRC |
+| Sample | XMem blocks | Declared output total | Actual output | Current libmspack CRC | Candidate CRC target (provenance unverified) |
 |---|---:|---:|---:|---|---|
 | Alpental SGB | 33 | 1,061,564 | 1,061,564 | `1522755a` | `cbcbbd42` |
 | Cobra 427 FSB | 42 | 1,371,328 | 1,371,328 | `666d4daf` | `6529a98d` |
 
-The baseline was obtained with window bits 17, reset interval 0, XMem-aware input framing, 16 zero padding bytes, and both 256 KiB and 512 KiB libmspack input buffers. Both buffer sizes produced identical output CRCs.
+The baseline was obtained with window bits 17, reset interval 0, XMem-aware input framing, 16 zero padding bytes, and both 256 KiB and 512 KiB libmspack input buffers. Both buffer sizes produced identical output CRCs. The candidate CRC values in the last column are historical project targets; their derivation from a trusted uncompressed reference has not yet been verified.
 
 ## Run the independent validator
 
@@ -117,7 +117,7 @@ go build -o xmemlzx .
 
 For Alpental, use expected size `1061564` and CRC32 `cbcbbd42`.
 
-Do not commit input/output game assets. A zero exit status with `crc_match=true` is required before marking the decoder compatible. If the decoder fails or the CRC differs, preserve the log and investigate rather than adjusting expected values.
+Do not commit input/output game assets. A zero exit status with `crc_match=true` is required before marking the decoder compatible, but only after the expected CRC has an independently verified source. The currently listed CRC values are provisional and must not be treated as ground truth. If the decoder fails or the CRC differs, preserve the log and investigate rather than adjusting expected values.
 
 ## Why reset interval 1 is not the fix
 
@@ -142,4 +142,4 @@ References:
 - Whether `go-lzx` decodes the exact XMem variant used by these NFS Shift 2 BFF entries.
 - Whether its LZX block/tree handling matches every stream shape in the target archives.
 - Whether the five-byte suffix is always zero-valued; the reference parser skips it without interpreting its contents.
-- Exact CRC32 matches for Alpental and Cobra.
+- The provenance of the candidate CRC32 values and exact matches against independently verified reference outputs.
