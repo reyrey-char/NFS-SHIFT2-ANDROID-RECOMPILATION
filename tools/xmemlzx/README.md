@@ -32,5 +32,9 @@ A zero exit status with `crc_match=true` is required before this decoder can be
 considered compatible with the known sample. The Alpental target is
 `1061564` bytes and CRC32 `cbcbbd42`.
 
+CI also smoke-tests the built executable with valid flags and a deliberately
+missing input file, ensuring argument parsing reaches file I/O rather than
+printing usage.
+
 This is an offline asset-validation utility, not yet an Android runtime
 integration.
