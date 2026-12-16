@@ -400,3 +400,19 @@ build/xmem_lzx_harness \
 Repeat for Cobra with its original `.xmem` input and expected size 1,371,328. Compare both CRCs to the BFF targets. Also run a no-extra-padding variant if the 16-byte-padding run fails. Preserve all previous outputs.
 
 Primary source inspected: [QuickBMS unmspack.c](https://github.com/littlebigbug/quickbms/blob/master/src/compression/unmspack.c) (`appDecompressLZX_read`, `appDecompressLZX`) and [QuickBMS unz.c](https://github.com/littlebigbug/quickbms/blob/master/src/unz.c) (`unxmemlzx`). QuickBMS is GPL-2.0; this project uses only the observed format/behavior as a reference and does not copy its source code.
+
+
+## Re-audit of user-supplied raw samples (2026-12-16)
+
+The two raw files attached for direct inspection were parsed independently from byte offset 0 through EOF. The block-size fields and total declared output sizes are internally consistent, but the five bytes following the final extended block are **not zero-filled** in these attached files. This corrects the earlier notes in this document that described the suffix as five zero bytes; those observations do not match the currently attached sample bytes.
+
+| Sample | Input bytes | Blocks | Declared output | Final extended-block suffix |
+|---|---:|---:|---:|---|
+| Alpental SGB | 212,732 | 33 | 1,061,564 | `4c71c8841d` |
+| AC Cobra 427 FSB | 1,010,178 | 42 | 1,371,328 | `f38156bb02` |
+
+Both files are consumed exactly by the candidate framing parser (no bytes remain after the final five-byte suffix). The suffix values above are observations only. Their semantic role is unresolved: do not silently call them zero padding, discard them as proven irrelevant, or assume they are part of the LZX bitstream without a controlled decode comparison.
+
+The current Go validator's `parseXMemBlocks` excludes these five bytes from the final block's `Payload` and advances past them. Consequently, a CRC mismatch from this validator would not yet distinguish a wrong LZX mode/state model from an incorrect interpretation of these final five bytes. A follow-up decoder experiment must compare explicitly documented suffix handling while holding all other parameters fixed.
+
+**Acceptance status remains unchanged:** neither sample has a verified decoder output matching its BFF CRC32 (`cbcbbd42` and `6529a98d`). Framing and declared-size consistency are not decompression validation.
