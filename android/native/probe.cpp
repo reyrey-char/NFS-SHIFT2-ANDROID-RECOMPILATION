@@ -15,7 +15,7 @@ static_assert(sizeof(void*) == 8, "Expected a 64-bit Android target.");
 
 extern "C" __attribute__((visibility("default")))
 std::uint32_t nfs2_android_probe_version() {
-    return 2;
+    return 3;
 }
 
 static bool has_instance_extension(const char* wanted) {

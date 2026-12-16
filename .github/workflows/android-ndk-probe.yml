@@ -16,7 +16,7 @@ on:
 # Keep NDK validation independent from the APK and scaffold workflows.
 concurrency:
   group: android-ndk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read

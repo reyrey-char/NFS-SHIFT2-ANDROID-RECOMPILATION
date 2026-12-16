@@ -45,7 +45,11 @@ The current native probe:
 - creates a minimal Vulkan instance;
 - enumerates physical devices;
 - reports GPU vendor/device/API/driver information;
-- checks for a graphics queue family.
+- checks for a graphics queue family;
+- checks/enables `VK_KHR_surface` and `VK_KHR_android_surface` when available;
+- reports per-device `VK_KHR_swapchain` support.
+
+The probe does not yet create a surface or prove present support.
 
 It does not enumerate all extensions/features, create an Android surface/swapchain, or render a frame.
 

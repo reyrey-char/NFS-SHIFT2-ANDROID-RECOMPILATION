@@ -24,7 +24,7 @@ on:
 # Keep the latest APK build; don't let unrelated workflows block it.
 concurrency:
   group: android-app-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
