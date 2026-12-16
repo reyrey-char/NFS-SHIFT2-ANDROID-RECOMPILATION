@@ -6,7 +6,7 @@
 
 The existing diagnostic harness preserves XMem compressed-payload read boundaries, but it still presents all payloads to libmspack as one continuous LZX bitstream. That is not equivalent to the per-XMem-block decoder lifecycle used by the NFS/Shift-family reference implementation inspected here.
 
-The strongest explanation for the exact-size / wrong-CRC result is **bit-reader state crossing XMem block boundaries**. This is source-backed, but the final proof remains matching the known BFF CRCs with a decoder that starts a fresh bit-reader for each XMem block while retaining the LZX context.
+The earlier exact-size / wrong-CRC result from the libmspack harness is explained by a confirmed lifecycle mismatch: it treated the entry as one continuous bitstream instead of starting a fresh bit-reader for each XMem block. The source-level lifecycle used by OpenAssetTools is now confirmed, and the go-lzx `ChunkDecoder` follows the same high-level boundary model. This removes one major uncertainty, but does **not** establish decoder compatibility; both real BFF CRCs remain the acceptance gate.
 
 ## Evidence
 
@@ -39,7 +39,23 @@ References:
 
 The previous libmspack harness called `lzxd_decompress()` once for the entire declared output. Its bit-reader carries residual bits across input refills. Preserving byte-read boundaries in the callback therefore did not create a new bitstream at each XMem boundary.
 
-### 4. Independent decoder candidate
+### 4. Source-level cross-check of the chunk boundary model
+
+The reference implementation was checked beyond its XMem wrapper:
+
+- In OpenAssetTools' `lzx_decompress()`, `INIT_BITSTREAM` initializes the function-local bit buffer and bit count at the start of every call. The LZX history window, repeated offsets, active block type/remaining length, Huffman tables, and other persistent fields live in `lzx_state` and survive the next call.
+- `XMemDecompressContext::Process()` owns one `lzx_state` for the entry and calls `lzx_decompress()` once for each framed payload. It advances over the compressed payload and the five-byte extended suffix separately.
+- In go-lzx v1.0.0, `ChunkDecoder.beginChunk()` resets the reusable bitstream to the current input chunk. The `decodeState` and `blockStream` remain on the decoder, preserving the LZX history and active block reader between calls.
+
+These source details support the validator's chosen lifecycle: fresh bit-reader per XMem chunk, persistent LZX state across chunks. They do not prove every LZX semantic detail is identical. In particular, a real-stream CRC match is still required to validate compressed Huffman blocks, alignment, offset handling, and any stream-specific transform behavior.
+
+References:
+- [OpenAssetTools XMemDecompress.cpp](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/src/XMemCompress/XMemDecompress.cpp)
+- [OpenAssetTools lzx.c](https://github.com/laupetin/OpenAssetTools/blob/0c2f5714193c01e43991ff43c62270c55be36d18/thirdparty/lzx/lzx.c)
+- [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
+- [go-lzx v1.0.0 block.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/block.go)
+
+### 5. Independent decoder candidate
 
 The project now has an offline validator under `tools/xmemlzx/`. It uses the published MIT module [kentalee/go-lzx v1.0.0](https://github.com/kentalee/go-lzx/tree/v1.0.0), specifically its stateful `ChunkDecoder` API.
 
@@ -54,7 +70,7 @@ This is a promising match for the observed OpenAssetTools lifecycle. It is not y
 
 The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each payload with one persistent `ChunkDecoder`. The dependency is pinned in `go.mod` and `go.sum`; no third-party source is vendored.
 
-### 5. Synthetic coverage
+### 6. Synthetic coverage
 
 The validator tests cover:
 - short and extended XMem headers;
@@ -108,7 +124,7 @@ References:
 - libmspack is LGPL-2.1, and the `lzxd_*` API used by the harness is internal/unstable rather than the public `mspack.h` API.
 - The Go validator is an offline diagnostic tool. It is not yet an Android runtime decoder or a decision to add Go to the Android app.
 
-## What remains unproven
+### 11. What remains unproven
 
 - Whether `go-lzx` decodes the exact XMem variant used by these NFS Shift 2 BFF entries.
 - Whether its LZX block/tree handling matches every stream shape in the target archives.
