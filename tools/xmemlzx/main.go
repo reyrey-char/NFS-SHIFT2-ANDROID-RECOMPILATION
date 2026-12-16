@@ -15,6 +15,7 @@ import (
 
 type xmemBlock struct {
 	Payload    []byte
+	Trailer    []byte
 	OutputSize int
 	Extended   bool
 }
@@ -62,6 +63,7 @@ func parseXMemBlocks(data []byte) ([]xmemBlock, error) {
 
 		blocks = append(blocks, xmemBlock{
 			Payload:    data[payloadStart:suffixStart],
+			Trailer:    data[suffixStart : suffixStart+suffixSize],
 			OutputSize: outputSize,
 			Extended:   suffixSize != 0,
 		})
@@ -185,6 +187,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "window_bits=%d\n", *windowBits)
 	fmt.Fprintf(stdout, "xmem_blocks=%d\n", len(blocks))
 	fmt.Fprintf(stdout, "compressed_payload_bytes=%d\n", compressedTotal)
+	for i, block := range blocks {
+		if len(block.Trailer) > 0 {
+			fmt.Fprintf(stdout, "block_%d_trailer_hex=%x\n", i+1, block.Trailer)
+		}
+	}
 	fmt.Fprintf(stdout, "declared_output_size=%d\n", declaredTotal)
 	fmt.Fprintf(stdout, "actual_output_size=%d\n", actualTotal)
 	fmt.Fprintf(stdout, "output_crc32=%08x\n", actualCRC)
