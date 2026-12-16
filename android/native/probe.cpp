@@ -117,9 +117,9 @@ static std::string vulkan_report() {
 
     std::string report(buffer);
     report += "VK_KHR_surface: ";
-    report += surface_extension ? "available\\n" : "unavailable\\n";
+    report += surface_extension ? "available\n" : "unavailable\n";
     report += "VK_KHR_android_surface: ";
-    report += android_surface_extension ? "available\\n" : "unavailable\\n";
+    report += android_surface_extension ? "available\n" : "unavailable\n";
     if (create_result != VK_SUCCESS) {
         report += "Instance creation failed; check device Vulkan support and driver.";
         return report;
@@ -173,8 +173,8 @@ static std::string vulkan_report() {
         report += line;
         report += "  VK_KHR_swapchain: ";
         report += has_device_extension(devices[i], "VK_KHR_swapchain")
-            ? "available\\n"
-            : "unavailable\\n";
+            ? "available\n"
+            : "unavailable\n";
 
         std::uint32_t queue_count = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(
