@@ -92,15 +92,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
-        lastProbedWidth = -1;
-        lastProbedHeight = -1;
         surfaceDetails.setText("Android surface: destroyed; no Vulkan objects are retained.");
     }
 
     @Override
     protected void onPause() {
-        // The native probe is synchronous and releases its Vulkan objects before returning.
-        // The native probe releases every Vulkan object before returning.
+        // The native probe is synchronous and releases every Vulkan object before returning.
         super.onPause();
     }
 
