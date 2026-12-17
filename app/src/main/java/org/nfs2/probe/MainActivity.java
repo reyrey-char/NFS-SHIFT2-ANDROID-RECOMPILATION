@@ -42,7 +42,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 "Native library: loaded\n" +
                 "Target: " + nativeTarget() + "\n\n" +
                 nativeVulkanReport() + "\n\n" +
-                "Diagnostic only: no game code, assets, swapchain, or renderer is included.");
+                "Diagnostic only: Vulkan surface/swapchain probe; no game code, assets, or game renderer is included.");
         details.setTextSize(15);
 
         surfaceDetails = new TextView(this);
