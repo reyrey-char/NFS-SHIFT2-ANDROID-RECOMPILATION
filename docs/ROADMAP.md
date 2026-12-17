@@ -63,11 +63,12 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Build a diagnostic Android ARM64 APK in CI.
 - [x] Add a native Vulkan loader/instance/device diagnostic probe, including Android surface and swapchain extension discovery.
 - [x] Add Android `SurfaceView` / `ANativeWindow` probing, create/destroy `VkSurfaceKHR`, enumerate surface formats/present modes, recommend a configuration, create a logical device, and create/query/destroy a swapchain (NDK CI passed on commit 9f7276b1).
-- [ ] Install and run the diagnostic APK on a physical Android device.
+- [x] Install and run the diagnostic APK on a physical Android device (Mali-G615 MC6; Vulkan API 1.3.247).
 - [ ] Prove a minimal CPU translation/runtime test can compile and execute on Android ARM64.
 - [x] Create a logical device/swapchain and submit/present a clear-color test frame in the diagnostic probe.
 - [x] Rebuild Vulkan presentation resources after surface-size changes, surface recreation, and Activity resume (implementation complete; physical-device verification pending).
-- [ ] Validate the frame and lifecycle recreation on physical Android hardware.
+- [x] Validate one clear-color frame presentation on physical Android hardware (`vkQueuePresentKHR` returned `VK_SUCCESS`).
+- [ ] Stress-test surface resize, destroy/recreate, and Activity pause/resume cycles on physical Android hardware.
 - [ ] Integrate only the game systems that have passed the preceding feasibility gates.
 
 ## Phase 5 — validation
