@@ -51,7 +51,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Re-audit the attached Alpental/Cobra raw samples locally: 33/42 blocks, exact declared output totals, and five zero trailer bytes after the final extended payload; keep proprietary samples outside Git.
 - [x] Establish the provenance and checksum scope of CRC32 `cbcbbd42` and `6529a98d`: each BFF index value is the one's complement of IEEE CRC32 over its complete stored compressed XMem entry, not the decoded output.
 - [x] Decode Alpental SGB and Cobra 427 FSB with go-lzx and an independent OpenAssetTools LZX reference; compare the complete output byte arrays and verify identical SHA-256 values for both samples.
-- [ ] Select and validate an Android-compatible decoder/API integration route; do not assume the Go diagnostic tool itself is the Android runtime solution.
+- [x] Select and validate the Android runtime decoder route: build the MIT Go XMem decoder as an Android ARM64 C-shared library, link it through JNI, and pass the synthetic Android build/package checks.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
@@ -81,7 +81,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [ ] Confirm the generated-code result on physical Android ARM64 hardware.
 - [x] Build and link the Go XMem decoder as an Android ARM64 C-shared library; JNI synthetic XMem/LZX sample is included, and Android NDK + APK CI both pass.
 - [ ] Verify the Go C-shared decode result on a physical Android ARM64 device; measure library size, startup cost, peak memory, and throughput.
-- [ ] Integrate actual BFF asset loading, caching, and decoded-asset lifecycle into the Android runtime.
+- [x] Implement the first Android BFF v3 asset-reader path: Storage Access Framework import, bounds-checked metadata/index parsing, type-0 reads, type-2 XMem JNI decode, stored-CRC verification, and a bounded 64 MiB decoded-entry LRU cache. Host JVM tests pass against all seven supplied archives; physical-device execution and production streaming remain pending.
 - [x] Create a logical device/swapchain and submit/present a clear-color test frame in the diagnostic probe.
 - [x] Rebuild Vulkan presentation resources after surface-size changes, surface recreation, and Activity resume (implementation complete; physical-device verification pending).
 - [x] Validate one clear-color frame presentation on physical Android hardware (`vkQueuePresentKHR` returned `VK_SUCCESS`).
@@ -120,14 +120,14 @@ Use weighted phase completion rather than the raw percentage of checked boxes. E
 | Phase | Weight | Completed | Phase completion |
 |---|---:|---:|---:|
 | Phase 0 — project hygiene | 5% | 5 / 6 | 83.3% |
-| Phase 1 — PC input and static analysis | 20% | 34 / 42 | 81.0% |
+| Phase 1 — PC input and static analysis | 20% | 35 / 42 | 83.3% |
 | Phase 2 — CPU and Windows runtime feasibility | 25% | 1 / 8 | 12.5% |
 | Phase 3 — graphics and game systems | 20% | 0 / 5 | 0% |
-| Phase 4 — Android integration | 15% | 10 / 15 | 66.7% |
+| Phase 4 — Android integration | 15% | 11 / 15 | 73.3% |
 | Phase 5 — validation | 15% | 0 / 3 | 0% |
 
-**Weighted roadmap completion: 33.5%.** The unweighted checkbox count is 63.3%, but it is not used because small research tasks and major integration gates do not represent equal project effort.
+**Weighted roadmap completion: 35.0%.** The unweighted checkbox count is 65.8%, but it is not used because small research tasks and major integration gates do not represent equal project effort.
 
-This is a roadmap-work completion metric, not playable-game readiness. **Playable game build: 0%** — the PC game executable is not yet translated, integrated, or running on Android. The Android APK is still a diagnostic probe. Physical-device verification of the new Go C-shared XMem smoke test remains pending.
+This is a roadmap-work completion metric, not playable-game readiness. **Playable game build: 0%** — the PC game executable is not yet translated, integrated, or running on Android. The Android APK is still a diagnostic probe. Physical-device verification of the SAF BFF reader and Go C-shared XMem decode path remains pending; production asset streaming and broader archive variants are not complete.
 
 Keep the phase weights fixed for this roadmap revision. If scope or weights change, record the reason and recalculate the snapshot rather than silently changing the percentage.

@@ -14,7 +14,10 @@ import (
 	lzx "github.com/kentalee/go-lzx"
 )
 
-const maxCSharedOutputSize = 512 * 1024 * 1024
+const (
+	maxCSharedInputSize  = 512 * 1024 * 1024
+	maxCSharedOutputSize = 512 * 1024 * 1024
+)
 
 //export XMemDecoderVersion
 func XMemDecoderVersion() C.uint32_t {
@@ -24,14 +27,22 @@ func XMemDecoderVersion() C.uint32_t {
 //export XMemDecode
 func XMemDecode(input *C.uint8_t, inputLen C.size_t,
 	output *C.uint8_t, outputCap C.size_t, outputLen *C.size_t,
-	expectedSize C.uint64_t, expectedCRC C.uint32_t) C.int {
+	expectedSize C.uint64_t, expectedCRC C.uint32_t) (status C.int) {
+	defer func() {
+		if recover() != nil {
+			status = -10
+			if outputLen != nil {
+				*outputLen = 0
+			}
+		}
+	}()
 	if outputLen != nil {
 		*outputLen = 0
 	}
 	if input == nil || inputLen == 0 || output == nil || outputLen == nil {
 		return -1
 	}
-	if uint64(inputLen) > 0x7fffffff || uint64(expectedSize) == 0 ||
+	if uint64(inputLen) > maxCSharedInputSize || uint64(expectedSize) == 0 ||
 		uint64(expectedSize) > maxCSharedOutputSize || uint64(outputCap) < uint64(expectedSize) {
 		return -2
 	}

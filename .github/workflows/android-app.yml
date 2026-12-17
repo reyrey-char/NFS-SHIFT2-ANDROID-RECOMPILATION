@@ -8,6 +8,8 @@ on:
       - "android/**"
       - "tools/xmemlzx/**"
       - "scripts/build_android_xmem_decoder.sh"
+      - "scripts/test_bff_java.sh"
+      - "tests/java/**"
       - "settings.gradle"
       - "build.gradle"
       - "gradle.properties"
@@ -19,6 +21,8 @@ on:
       - "android/**"
       - "tools/xmemlzx/**"
       - "scripts/build_android_xmem_decoder.sh"
+      - "scripts/test_bff_java.sh"
+      - "tests/java/**"
       - "settings.gradle"
       - "build.gradle"
       - "gradle.properties"
@@ -72,6 +76,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
+
+      - name: Test Android BFF v3 reader on the host JVM
+        run: scripts/test_bff_java.sh
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
