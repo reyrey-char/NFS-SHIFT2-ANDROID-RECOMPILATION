@@ -43,9 +43,9 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 - The Android APK workflow packages the native library into a diagnostic APK and checks the APK's package and ARM64 native library.
 - The native probe creates an Android `VkSurfaceKHR`, queries surface capabilities and queue presentation support, creates a logical device and swapchain, acquires an image, submits a render-pass clear, and presents one dark-blue diagnostic frame.
 - Physical-device verification: Mali-G615 MC6; Vulkan device API 1.3.247; logical device creation `VK_SUCCESS`; swapchain creation `VK_SUCCESS` at 1100 × 288 with five images; clear-color presentation `VK_SUCCESS` (`vkQueuePresentKHR` result 0). This verifies one frame on this device, not game rendering or lifecycle recreation.
-- Latest completed NDK build: [workflow run 50034913850](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50034913850) — success; artifact: `android-arm64-ndk-probe`.
-- Latest completed APK build: [workflow run 50034913912](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50034913912) — success; artifact: `nfs2-android-arm64-probe-apk` (1,025,454 bytes; expires 2027-03-17).
-- Documentation-only follow-up commit `6cd62101` has scaffold, XMem/LZX, and NDK workflows passing; its APK workflow [50035099069](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50035099069) was still running at last check.
+- Latest completed NDK build: [workflow run 50035402893](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50035402893) — success; artifact: `android-arm64-ndk-probe`.
+- Latest completed APK build: [workflow run 50035099069](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50035099069) — success; artifact: `nfs2-android-arm64-probe-apk` (1,025,453 bytes; expires 2027-03-17).
+- The current documentation follow-up commit `ada67850` has scaffold, XMem/LZX, and NDK workflows passing; its APK workflow [50035402874](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50035402874) is building.
 - Surface-size/recreation/resume handling is implemented, but still needs repeated physical-device lifecycle testing.
 
 ## CI workflow isolation
