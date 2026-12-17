@@ -47,7 +47,7 @@ The current native probe:
 - reports GPU vendor/device/API/driver information;
 - checks for a graphics queue family;
 - checks/enables `VK_KHR_surface` and `VK_KHR_android_surface` when available;
-- reports per-device `VK_KHR_swapchain` support.
+- reports per-device `VK_KHR_swapchain` support;\n- enumerates concrete surface formats/color spaces and present modes;\n- reports surface extent limits, image-count bounds, supported usage flags, and transforms.
 
 The probe does not yet create a surface or prove present support.
 
@@ -60,7 +60,7 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 - [x] Obtain an `ANativeWindow` from a valid Android surface in the diagnostic APK.
 - [x] Enable `VK_KHR_surface` and `VK_KHR_android_surface` and create/destroy `VkSurfaceKHR`.
 - [x] Query graphics/present queue availability, surface capabilities, surface format count, and present-mode count.
-- [ ] Enumerate and select concrete surface formats and present modes.
+- [x] Enumerate concrete surface formats and present modes.\n- [ ] Select formats/modes and validate swapchain image-usage and composite-alpha compatibility.
 - [ ] Create a logical device and select compatible graphics/present queue families.
 - [ ] Create/recreate a swapchain across surface and lifecycle changes.
 - [ ] Acquire, submit, synchronize, and present a clear-color test frame.
