@@ -12,11 +12,20 @@ The parser handles:
 The decoder keeps one LZX context for the entry and supplies each XMem payload
 as a separate chunk. This resets the bit reader at every XMem boundary while
 retaining LZX history and block state. The decoder receives only the compressed
-payload; go-lzx supplies two virtual zero bytes for a final 16-bit bitstream
-refill. QuickBMS' Windows native-XMem path instead temporarily zeroes 16 bytes
-after each payload before calling XMemDecompress. The two approaches avoid
-exposing the next header or suffix, but they are different API contracts; the
-two-byte Go padding is the amount required by go-lzx's own word reader.
+payload plus up to two actual bytes immediately following it. For ordinary
+short blocks these are the next XMem header bytes; after extended blocks they
+are the first two bytes of the five-byte suffix. This mirrors the custom
+OpenAssetTools LZX reader, whose 16-bit refill may advance up to two bytes past
+the declared compressed payload before its boundary check.
+
+QuickBMS' Windows path has two distinct cases: the special
+`XCOMPRESS_FILE_IDENTIFIER_LZXNATIVE` wrapper zeroes 16 bytes after each
+individually framed sub-block, while the raw XMem path used by Shift BFF entries
+passes the entire stream to `XMemDecompress` and appends 16 zero bytes only at
+the end of the whole stream. The per-sub-block zeroing rule must not be applied
+to raw BFF XMem entries. go-lzx's own reader adds two virtual zero bytes at the
+end of the supplied chunk; for the final XMem block, the actual suffix bytes
+are used when present.
 
 Build and test:
 

@@ -15,6 +15,7 @@ import (
 
 type xmemBlock struct {
 	Payload    []byte
+	Lookahead  []byte
 	Trailer    []byte
 	OutputSize int
 	Extended   bool
@@ -57,12 +58,17 @@ func parseXMemBlocks(data []byte) ([]xmemBlock, error) {
 			return nil, fmt.Errorf("compressed payload overruns input at offset %d", offset)
 		}
 		suffixStart := payloadStart + compressedSize
+		lookaheadEnd := suffixStart + 2
+		if lookaheadEnd > len(data) {
+			lookaheadEnd = len(data)
+		}
 		if suffixSize > len(data)-suffixStart {
 			return nil, fmt.Errorf("truncated %d-byte extended suffix at offset %d", suffixSize, offset)
 		}
 
 		blocks = append(blocks, xmemBlock{
 			Payload:    data[payloadStart:suffixStart],
+			Lookahead:  data[suffixStart:lookaheadEnd],
 			Trailer:    data[suffixStart : suffixStart+suffixSize],
 			OutputSize: outputSize,
 			Extended:   suffixSize != 0,
@@ -164,11 +170,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	var actualTotal uint64
 	for i, block := range blocks {
-		// QuickBMS' Windows native-XMem path zero-pads after each compressed payload;
-		// it does not expose adjacent suffix/header bytes to that API call.
-		// ChunkDecoder supplies two virtual zero bytes for its final 16-bit refill.
-		// OpenAssetTools' custom LZX implementation has different overread semantics.
-		written, decodeErr := decoder.DecodeTo(block.Payload, block.OutputSize, writer)
+		// OpenAssetTools' XMem wrapper passes the payload pointer and srcSize to
+		// its LZX decoder. Its 16-bit refill can read up to two contiguous bytes
+		// beyond srcSize, so provide the real suffix/next-header bytes here.
+		// The final stream boundary is zero-padded by go-lzx (and by QuickBMS'
+		// raw XMem API path, which pads the whole stream rather than each block).
+		chunkInput := make([]byte, 0, len(block.Payload)+len(block.Lookahead))
+		chunkInput = append(chunkInput, block.Payload...)
+		chunkInput = append(chunkInput, block.Lookahead...)
+		written, decodeErr := decoder.DecodeTo(chunkInput, block.OutputSize, writer)
 		actualTotal += uint64(written)
 		if decodeErr != nil {
 			fmt.Fprintf(stderr, "decode XMem block %d/%d (out=%d): %v\n", i+1, len(blocks), block.OutputSize, decodeErr)

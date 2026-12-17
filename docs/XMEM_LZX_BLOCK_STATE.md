@@ -85,20 +85,43 @@ This is a promising match for the observed OpenAssetTools lifecycle. It is not y
 
 The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each compressed payload with one persistent `ChunkDecoder`. It passes only the compressed payload; the dependency is pinned in `go.mod` and `go.sum`, and no third-party decoder source is vendored.
 
-#### XMem input padding correction
+#### XMem lookahead and native API padding
 
-A source-level check of QuickBMS `unxmemlzx()` found that its per-compressed-block Windows XMem path does **not** pass adjacent container bytes through to the decoder. It copies the 16 bytes after the compressed payload to a temporary buffer, zeroes those 16 bytes, calls `XMemDecompress` with `CompressedBlockSize + 16`, and restores the original bytes afterward. The source comment identifies this workaround as required for compatibility. A public XMem usage explanation independently describes the same 16-byte zero-padding requirement.
+The QuickBMS source must be read by container path, not generalized from its
+special XCOMPRESS wrapper. In `unxmemlzx()`, the
+`XCOMPRESS_FILE_IDENTIFIER_LZXNATIVE` branch iterates independently sized
+sub-blocks and zeroes 16 bytes after each sub-block before calling
+`XMemDecompress`. That is **not** the raw BFF XMem path used by
+`nfsshift.bms`.
 
-Consequently, appending bytes from an extended suffix or next XMem header was incorrect and has been removed. The validator now passes only `block.Payload`; go-lzx supplies two virtual zero bytes for its final 16-bit bitstream refill. The 16-byte XMem API padding requirement and go-lzx's two-byte bit-reader refill padding are related but distinct API layers.
+For raw XMem input, QuickBMS reaches the generic native API call:
+`XMemDecompress(ctx, *ret_out, &ret, in, insz + MYALLOC_ZEROES)`. It passes
+the complete framed stream and appends the 16-byte zero guard at the end of
+the whole stream. Therefore, the special per-sub-block zeroing behavior cannot
+be used as evidence that BFF payloads should be padded with zeros individually.
 
-There is an important reference-implementation discrepancy: OpenAssetTools' custom `thirdparty/lzx/lzx.c` uses `ENSURE_BITS` to read `inpos[0]` and `inpos[1]` before checking the input boundary. Its later exhaustion check permits the bit reader to have advanced up to two bytes beyond `endinp` when at least 16 bits remain. Its XMem wrapper passes the original payload pointer and declared `srcSize` directly to that function, so those two bytes can come from adjacent container memory. The custom implementation also bounds raw uncompressed-block copies separately. This is not the same contract as QuickBMS' Windows call to the native XMem API, which explicitly zeroes 16 bytes. The validator currently follows the native-XMem zero-padding model; it is **not yet proven** to reproduce OpenAssetTools' custom C decoder at chunk boundaries. A trusted reference output from the actual game/native API is still required to choose between them for this project.
+OpenAssetTools takes a different route: its XMem wrapper calls
+`lzx_decompress(state, &input[curInputOffset], ..., srcSize, dstSize)` once
+per framed block. Its LZX `ENSURE_BITS` macro reads a little-endian 16-bit word
+before the input-boundary check, and the later check explicitly permits the
+reader to advance up to two bytes beyond `endinp` when at least 16 bits remain.
+For a payload inside the contiguous XMem entry, those bytes are the actual
+following bytes (the next short header or the extended suffix). Raw
+uncompressed-block copies have a separate payload-length check.
+
+The validator now supplies up to two real bytes following each payload to
+model this OpenAssetTools behavior. At the end of the whole input, go-lzx
+supplies virtual zero bytes, matching the zero guard available to QuickBMS'
+raw whole-stream API call. This is a **source-derived compatibility hypothesis**,
+not a proven match for Microsoft's native XMem implementation. It must be
+validated against both real samples and, ideally, output from the actual
+Windows/native API before decoder compatibility is approved.
 
 References:
+- [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
+- [Shift BFF script calling raw `XMemDecompress`](https://github.com/ermo/s2u_ucp/blob/master/nfsshift.bms)
 - [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
 - [OpenAssetTools LZX bitstream implementation](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/thirdparty/lzx/lzx.c)
-
-- [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
-- [XMem 16-byte padding explanation](https://reshax.com/topic/9249-need-to-learn-how-xmemdecompress-works/)
 - [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
 
 ### 6. Synthetic coverage
