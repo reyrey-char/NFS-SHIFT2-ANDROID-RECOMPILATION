@@ -63,7 +63,7 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 - [x] Enable `VK_KHR_surface` and `VK_KHR_android_surface` and create/destroy `VkSurfaceKHR`.
 - [x] Query graphics/present queue availability, surface capabilities, surface format count, and present-mode count.
 - [x] Enumerate concrete surface formats and present modes.
-- [ ] Select formats/modes and validate swapchain image-usage and composite-alpha compatibility.
+- [x] Recommend a compatible surface format, FIFO baseline present mode, and graphics/present queue-family pair; report color-attachment usage and composite-alpha capabilities.\n- [ ] Create a logical device and select compatible graphics/present queue families.
 - [ ] Create a logical device and select compatible graphics/present queue families.
 - [ ] Create/recreate a swapchain across surface and lifecycle changes.
 - [ ] Acquire, submit, synchronize, and present a clear-color test frame.
