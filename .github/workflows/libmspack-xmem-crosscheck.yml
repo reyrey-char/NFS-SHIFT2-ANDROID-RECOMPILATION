@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: verify/libmspack-xmem-crosscheck
+          fetch-depth: 0
       - name: Fetch pinned libmspack source
         run: |
           git clone https://github.com/kyz/libmspack.git /tmp/libmspack
@@ -27,7 +30,12 @@ jobs:
             tools/xmemlzx/reference/libmspack_chunked.c \
             /tmp/libmspack/libmspack/mspack/lzxd.c \
             -o /tmp/libmspack-xmem-reference
-          /tmp/libmspack-xmem-reference 2>&1 | grep -q '^usage:'
+          set +e
+          /tmp/libmspack-xmem-reference >/tmp/usage.txt 2>&1
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          grep -q '^usage:' /tmp/usage.txt
         shell: bash
       - name: Package tool and license notice
         run: |
