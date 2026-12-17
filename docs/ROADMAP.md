@@ -62,9 +62,10 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Build a minimal Android NDK ARM64 native library.
 - [x] Build a diagnostic Android ARM64 APK in CI.
 - [x] Add a native Vulkan loader/instance/device diagnostic probe, including Android surface and swapchain extension discovery.
+- [x] Add Android `SurfaceView` / `ANativeWindow` probing, create/destroy `VkSurfaceKHR`, and query queue support, surface capabilities, format count, and present-mode count (CI validation pending for latest change).
 - [ ] Install and run the diagnostic APK on a physical Android device.
 - [ ] Prove a minimal CPU translation/runtime test can compile and execute on Android ARM64.
-- [ ] Create an Android Vulkan surface and present a test frame.
+- [ ] Create a logical device/swapchain and present a test frame.
 - [ ] Integrate only the game systems that have passed the preceding feasibility gates.
 
 ## Phase 5 — validation
