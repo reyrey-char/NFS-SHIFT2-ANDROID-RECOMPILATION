@@ -65,6 +65,8 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 - [x] Enumerate concrete surface formats and present modes.
 - [x] Recommend a compatible surface format, FIFO baseline present mode, and graphics/present queue-family pair; report color-attachment usage and composite-alpha capabilities.
 - [x] Create/destroy a logical device with `VK_KHR_swapchain` enabled and retrieve the selected graphics/present queues.
+- [x] Create a surface-compatible swapchain, query its image count, and destroy it cleanly.
+- [ ] Acquire a swapchain image, submit a clear-color command, and present a frame.
 - [ ] Create/recreate a swapchain across surface and lifecycle changes.
 - [ ] Acquire, submit, synchronize, and present a clear-color test frame.
 
