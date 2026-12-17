@@ -53,7 +53,7 @@ These source details support the validator's chosen lifecycle: fresh bit-reader 
 
 References:
 - [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
-- [OpenAssetTools lzx.c](https://github.com/laupetin/OpenAssetTools/blob/0c2f5714193c01e43991ff43c62270c55be36d18/thirdparty/lzx/lzx.c)
+- [OpenAssetTools lzx.c](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/thirdparty/lzx/lzx.c)
 - [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
 - [go-lzx v1.0.0 block.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/block.go)
 

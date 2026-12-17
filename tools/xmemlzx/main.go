@@ -164,9 +164,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	var actualTotal uint64
 	for i, block := range blocks {
-		// XMem's reference call site zero-pads after each compressed payload;
-		// it does not expose adjacent suffix/header bytes to the decoder.
+		// QuickBMS' Windows native-XMem path zero-pads after each compressed payload;
+		// it does not expose adjacent suffix/header bytes to that API call.
 		// ChunkDecoder supplies two virtual zero bytes for its final 16-bit refill.
+		// OpenAssetTools' custom LZX implementation has different overread semantics.
 		written, decodeErr := decoder.DecodeTo(block.Payload, block.OutputSize, writer)
 		actualTotal += uint64(written)
 		if decodeErr != nil {
