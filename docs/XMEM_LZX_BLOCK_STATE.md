@@ -89,7 +89,12 @@ A source-level check of QuickBMS `unxmemlzx()` found that its per-compressed-blo
 
 Consequently, appending bytes from an extended suffix or next XMem header was incorrect and has been removed. The validator now passes only `block.Payload`; go-lzx supplies two virtual zero bytes for its final 16-bit bitstream refill. The 16-byte XMem API padding requirement and go-lzx's two-byte bit-reader refill padding are related but distinct API layers.
 
+There is an important reference-implementation discrepancy: OpenAssetTools' custom `thirdparty/lzx/lzx.c` uses `ENSURE_BITS` to read `inpos[0]` and `inpos[1]` before checking the input boundary. Its later exhaustion check permits the bit reader to have advanced up to two bytes beyond `endinp` when at least 16 bits remain. Its XMem wrapper passes the original payload pointer and declared `srcSize` directly to that function, so those two bytes can come from adjacent container memory. The custom implementation also bounds raw uncompressed-block copies separately. This is not the same contract as QuickBMS' Windows call to the native XMem API, which explicitly zeroes 16 bytes. The validator currently follows the native-XMem zero-padding model; it is **not yet proven** to reproduce OpenAssetTools' custom C decoder at chunk boundaries. A trusted reference output from the actual game/native API is still required to choose between them for this project.
+
 References:
+- [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
+- [OpenAssetTools LZX bitstream implementation](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/thirdparty/lzx/lzx.c)
+
 - [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
 - [XMem 16-byte padding explanation](https://reshax.com/topic/9249-need-to-learn-how-xmemdecompress-works/)
 - [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
