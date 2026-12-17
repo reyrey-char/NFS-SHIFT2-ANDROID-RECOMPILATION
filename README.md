@@ -58,7 +58,7 @@ Use game data from a copy you are legally entitled to use, subject to local law.
 
 ## Current limitations
 
-The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. The XMem validator has synthetic tests but has not yet been run against the proprietary Alpental and Cobra samples, so its real-world CRC compatibility remains unverified. None of these workflows analyzes or recompiles the PC game. The exact PC build, PE imports, middleware dependencies, CPU translation strategy, and renderer path remain unknown until the game files are inspected locally.
+The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. The XMem validator has also been run locally against the proprietary Alpental and Cobra samples. Both decoded outputs compare byte-for-byte equal to an independently built OpenAssetTools LZX reference; the original samples and decoded assets remain outside Git and CI. None of these workflows analyzes or recompiles the PC game. The exact PC build, PE imports, middleware dependencies, CPU translation strategy, and renderer path remain unknown until the game files are inspected locally.
 
 ## Research documents
 

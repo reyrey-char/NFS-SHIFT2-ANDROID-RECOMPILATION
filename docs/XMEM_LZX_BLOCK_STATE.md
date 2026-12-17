@@ -1,12 +1,12 @@
 # XMem/LZX block-state investigation
 
-**Status:** both real XMem samples have now been decoded to their declared sizes with the pinned MIT `go-lzx` ChunkDecoder. The BFF index CRCs are verified as complemented CRC32 values over the compressed bytes stored in the archive. The Go decoder's output CRCs also match the previously recorded libmspack baseline; byte-for-byte comparison with a trusted extracted reference remains outstanding.
+**Status:** both real XMem samples decode to their declared sizes with the pinned MIT `go-lzx` ChunkDecoder, and their outputs are byte-for-byte identical to an independently built OpenAssetTools/Wine-derived LZX reference. The BFF index CRCs are verified as complemented CRC32 values over the compressed bytes stored in the archive. This proves compatibility for these two samples; broader archive coverage and Android runtime integration remain outstanding.
 
 ## Executive finding
 
 The existing diagnostic harness preserves XMem compressed-payload read boundaries, but it still presents all payloads to libmspack as one continuous LZX bitstream. That is not equivalent to the per-XMem-block decoder lifecycle used by the NFS/Shift-family reference implementation inspected here.
 
-The earlier exact-size / apparent-wrong-CRC result came from comparing decoded-output CRCs with BFF index values that cover the compressed bytes stored in the archive. The BFF values are the bitwise complement of IEEE CRC32 over each complete stored XMem stream. The source-level lifecycle used by OpenAssetTools is confirmed, and go-lzx `ChunkDecoder` follows the same high-level boundary model. Both real samples now decode to their declared sizes; their Go output CRCs match the previously recorded libmspack baseline. This is useful cross-implementation evidence, but a byte-for-byte comparison against a trusted extracted output is still needed before declaring full decoder compatibility.
+The earlier exact-size / apparent-wrong-CRC result came from comparing decoded-output CRCs with BFF index values that cover the compressed bytes stored in the archive. The BFF values are the bitwise complement of IEEE CRC32 over each complete stored XMem stream. The source-level lifecycle used by OpenAssetTools is confirmed, and go-lzx `ChunkDecoder` follows the same high-level boundary model. Both real samples decode to their declared sizes; a separate build of the OpenAssetTools LZX implementation produces outputs that compare byte-for-byte equal to the Go outputs. This validates the decoder for these two samples, not every possible stream in the game archives.
 
 ## Evidence
 
@@ -49,7 +49,7 @@ The reference implementation was checked beyond its XMem wrapper:
 - `XMemDecompressContext::Process()` owns one `lzx_state` for the entry and calls `lzx_decompress()` once for each framed payload. It advances over the compressed payload and the five-byte extended suffix separately.
 - In go-lzx v1.0.0, `ChunkDecoder.beginChunk()` resets the reusable bitstream to the current input chunk. The `decodeState` and `blockStream` remain on the decoder, preserving the LZX history and active block reader between calls.
 
-These source details support the validator's chosen lifecycle: fresh bit-reader per XMem chunk, persistent LZX state across chunks. Both real samples now decode without errors to the exact BFF-declared output sizes. Their Go output CRCs (`666d4daf` Cobra and `1522755a` Alpental) match the previously recorded libmspack baseline. This is CRC-level cross-implementation agreement, not a byte-for-byte reference comparison; BFF TOC CRCs cannot validate decoded output because they cover stored compressed bytes.
+These source details support the validator's chosen lifecycle: fresh bit-reader per XMem chunk, persistent LZX state across chunks. A separately compiled OpenAssetTools LZX reference was then run locally against both original XMem samples. The resulting Cobra and Alpental outputs compare byte-for-byte equal to the Go decoder outputs, including matching SHA-256 and CRC32 values. BFF TOC CRCs remain a separate checksum over the stored compressed entries, not the decoded output.
 
 References:
 - [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
@@ -81,7 +81,7 @@ The module API is designed for a single LZX stream supplied as independent conta
 - two virtual zero bytes are supplied for final bit reads;
 - Intel E8 translation is disabled explicitly for this raw XMem validation path.
 
-This matches the observed OpenAssetTools lifecycle. The decoder has now completed both real samples at their declared output sizes, and its output CRCs match the previously recorded libmspack baseline. Full compatibility remains provisional until a trusted reference output can be compared byte-for-byte.
+This matches the observed OpenAssetTools lifecycle. The decoder has now completed both real samples at their declared output sizes, and the decoded bytes match the independent OpenAssetTools reference exactly. Compatibility is established for these samples; broader coverage across all game XMem/LZX stream shapes remains provisional.
 
 The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each compressed payload with one persistent `ChunkDecoder`. It supplies the compressed payload plus up to two actual bytes immediately following it as LZX bitstream lookahead; the dependency is pinned in `go.mod` and `go.sum`, and no third-party decoder source is vendored.
 
@@ -135,14 +135,27 @@ The validator tests cover:
 
 The synthetic test is a lifecycle check, not proof of compatibility with all compressed Huffman block variants. The CLI also has a test proving that `-expected-crc32` checks the BFF stored-stream CRC and rejects the decoded-output CRC as a substitute.
 
+### 7. Independent byte-for-byte reference verification
+
+To independently verify decoded output, a temporary command-line harness was built against the OpenAssetTools LZX implementation at commit `e1e410b13757eaf7eb5fa8fce69d08928da4bab1`. It uses the same documented XMem framing, one persistent `lzx_state` per entry, and one `lzx_decompress()` call per framed payload. That reference implementation creates a fresh bit reader per call while retaining LZX history and block state.
+
+The reference executable and its corresponding source/license were built in a short-lived GitHub Actions artifact. The proprietary BFF/XMem inputs and decoded outputs were not uploaded to GitHub; all sample decoding and byte comparison ran locally. Results:
+
+| Sample | Go output SHA-256 | OpenAssetTools output SHA-256 | Byte-for-byte |
+|---|---|---|---|
+| Cobra 427 | `f4431d73e64e020f70548a656e0b4a577bd816e29bed484ee39d16af9cc5001d` | Same | Yes |
+| Alpental SGB | `62e02e9dfc3d4bae582c5c1b750bdd2ff1f068f2d33e53e1b6dac54bb96cbb5f` | Same | Yes |
+
+This is stronger than CRC agreement: the complete decoded byte arrays compare equal for both samples. The reference implementation is GPL-2.0-or-later; its source and license were kept in the temporary artifact only and were not copied into this repository. This result establishes compatibility for the two tested entries, not universal compatibility with every game archive.
+
 ## Current measured baseline
 
-| Sample | XMem blocks | Declared / actual output | Go output CRC32 | Prior libmspack output CRC32 | Stored-stream CRC32 | BFF index CRC32 |
-|---|---:|---:|---:|---:|---:|---:|
-| Alpental SGB | 33 | 1,061,564 / 1,061,564 | `1522755a` | `1522755a` | `343442bd` | `cbcbbd42` |
-| Cobra 427 FSB | 42 | 1,371,328 / 1,371,328 | `666d4daf` | `666d4daf` | `9ad65672` | `6529a98d` |
+| Sample | XMem blocks | Declared / actual output | Go output CRC32 | OpenAssetTools CRC32 | Output SHA-256 (both) | Byte equality | Stored-stream CRC32 | BFF index CRC32 |
+|---|---:|---:|---:|---|---|---|---:|---:|
+| Alpental SGB | 33 | 1,061,564 / 1,061,564 | `1522755a` | `1522755a` | `62e02e9dfc3d4bae582c5c1b750bdd2ff1f068f2d33e53e1b6dac54bb96cbb5f` | Yes | `343442bd` | `cbcbbd42` |
+| Cobra 427 FSB | 42 | 1,371,328 / 1,371,328 | `666d4daf` | `666d4daf` | `f4431d73e64e020f70548a656e0b4a577bd816e29bed484ee39d16af9cc5001d` | Yes | `9ad65672` | `6529a98d` |
 
-The Go run used window bits 17, one persistent `ChunkDecoder`, and the parsed XMem chunks with up to two actual lookahead bytes. The output CRCs agree with the previously recorded libmspack baseline for both samples. Separately, each BFF index CRC equals the one's complement of IEEE CRC32 over the complete stored XMem entry. The BFF index values are therefore compressed-entry checksums, not decoded-output checksums. Output headers observed were `FSB4` for Cobra and ` BGS` for Alpental; no byte-for-byte known-good extracted output is currently available.
+The Go decoder used window bits 17, one persistent `ChunkDecoder`, and up to two actual lookahead bytes after each XMem payload. The independent reference used OpenAssetTools' `lzx_state` and called `lzx_decompress()` once per XMem payload, preserving state while creating a fresh bit reader for each call. Both outputs are byte-for-byte identical for both samples. Separately, each BFF index CRC equals the one's complement of IEEE CRC32 over the complete stored XMem entry; these are compressed-entry checksums, not decoded-output checksums. Output headers are `FSB4` for Cobra and ` BGS` for Alpental.
 
 ## Run the independent validator
 
@@ -159,7 +172,7 @@ go build -o xmemlzx .
 
 For Alpental, use expected size `1061564` and stored-stream CRC32 `cbcbbd42`.
 
-Do not commit input/output game assets. A zero exit status with `stored_crc32_match=true` confirms that the input XMem stream matches the BFF index's stored-entry CRC. It does not independently validate decoded bytes. The command also reports `output_crc32`; compare that value and, ideally, the full output bytes against a trusted reference before marking the decoder fully compatible. If decoding fails or the stored CRC differs, preserve the log and investigate rather than adjusting expected values.
+Do not commit input/output game assets. A zero exit status with `stored_crc32_match=true` confirms that the input XMem stream matches the BFF index's stored-entry CRC; it does not itself validate decoded bytes. For the two samples listed above, a separate OpenAssetTools reference run has already established byte-for-byte output equality. Repeat that independent comparison on additional samples before extending the compatibility claim. If decoding fails or the stored CRC differs, preserve the log and investigate rather than adjusting expected values.
 
 ## Why reset interval 1 is not the fix
 
@@ -181,7 +194,6 @@ References:
 
 ### 11. What remains unproven
 
-- Whether every decoded byte from `go-lzx` matches a trusted reference output; only output sizes and CRC-level agreement with the prior libmspack baseline are currently available.
-- Whether its LZX block/tree handling matches every stream shape in the target archives.
+- Whether the same byte-for-byte compatibility holds for additional XMem/LZX entries and all compressed Huffman block variants beyond the two verified samples.
 - Whether the five-byte suffix is always zero-valued; the reference parser skips it without interpreting its contents.
-- Byte-for-byte equality with an independently verified reference output; the BFF index CRC scope itself is now identified as a complemented CRC32 of the stored compressed entry.
+- Broader archive coverage, including additional XMem/LZX block variants; the BFF index CRC scope itself is identified as a complemented CRC32 of the stored compressed entry.
