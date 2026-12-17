@@ -111,3 +111,23 @@ The PC version is the **primary source/reference**. The Android ARM64 device is 
 - Scaffold checks, APK builds, standalone NDK builds, and XMem decoder tests use separate workflows/concurrency groups.
 - Workflows download a GitHub API source tarball rather than using `actions/checkout`, because this repository uses SHA-256 Git object IDs and the runner checkout client previously failed with an SHA-1/SHA-256 algorithm mismatch.
 - Keep installers, game executables, copyrighted assets, activation material, and user data out of Git and CI artifacts.
+
+
+## Progress accounting — snapshot 2026-12-17
+
+Use weighted phase completion rather than the raw percentage of checked boxes. Each phase has a fixed project weight; items within that phase share the phase weight equally.
+
+| Phase | Weight | Completed | Phase completion |
+|---|---:|---:|---:|
+| Phase 0 — project hygiene | 5% | 5 / 6 | 83.3% |
+| Phase 1 — PC input and static analysis | 20% | 34 / 42 | 81.0% |
+| Phase 2 — CPU and Windows runtime feasibility | 25% | 1 / 8 | 12.5% |
+| Phase 3 — graphics and game systems | 20% | 0 / 5 | 0% |
+| Phase 4 — Android integration | 15% | 10 / 15 | 66.7% |
+| Phase 5 — validation | 15% | 0 / 3 | 0% |
+
+**Weighted roadmap completion: 33.5%.** The unweighted checkbox count is 63.3%, but it is not used because small research tasks and major integration gates do not represent equal project effort.
+
+This is a roadmap-work completion metric, not playable-game readiness. **Playable game build: 0%** — the PC game executable is not yet translated, integrated, or running on Android. The Android APK is still a diagnostic probe. Physical-device verification of the new Go C-shared XMem smoke test remains pending.
+
+Keep the phase weights fixed for this roadmap revision. If scope or weights change, record the reason and recalculate the snapshot rather than silently changing the percentage.
