@@ -1,20 +1,50 @@
 package org.nfs2.probe;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.Gravity;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-public final class MainActivity extends Activity {
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.CRC32;
+
+public final class MainActivity extends Activity implements SurfaceHolder.Callback {
+    private static final int REQUEST_OPEN_BFF = 4102;
+    private static final long MAX_BFF_ARCHIVE_BYTES = 1024L * 1024L * 1024L;
+    private final ExecutorService assetExecutor = Executors.newSingleThreadExecutor();
+    private volatile boolean activityDestroyed;
+    private Button openBffButton;
+    private TextView bffDetails;
     static {
+        System.loadLibrary("xmemlzx");
         System.loadLibrary("nfs2_android_probe");
     }
 
     private static native String nativeTarget();
     private static native String nativeVulkanReport();
+    private static native String nativeCpuTranslationReport();
+    private static native String nativeGoXMemReport();
+    private static native byte[] nativeDecodeXMem(byte[] input, long expectedOutputSize,
+                                                   long expectedStoredCrc32) throws IOException;
+    private static native String nativeSurfaceReport(Surface surface);
+
+    private TextView surfaceDetails;
+    private SurfaceView surfaceView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,18 +65,199 @@ public final class MainActivity extends Activity {
         details.setText(
                 "Native library: loaded\n" +
                 "Target: " + nativeTarget() + "\n\n" +
+                "CPU translation proof:\n" + nativeCpuTranslationReport() + "\n\n" +
+                "Go XMem decoder integration:\n" + nativeGoXMemReport() + "\n\n" +
                 nativeVulkanReport() + "\n\n" +
-                "Diagnostic only: no game code, Xbox 360 runtime, assets, " +
-                "Android surface, swapchain, or renderer is included.");
+                "Diagnostic only: Vulkan surface/swapchain probe; no game code, assets, or game renderer is included.");
         details.setTextSize(15);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(details);
-        layout.addView(title);
-        layout.addView(scroll,
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        openBffButton = new Button(this);
+        openBffButton.setText("Open and validate a BFF v3 archive");
+        openBffButton.setOnClickListener(view -> openBffPicker());
 
+        bffDetails = new TextView(this);
+        bffDetails.setText("BFF asset reader: choose a local PC archive to inspect and decode its smallest XMem entry.");
+        bffDetails.setTextSize(14);
+
+        surfaceDetails = new TextView(this);
+        surfaceDetails.setText("Android surface: waiting for SurfaceView.");
+        surfaceDetails.setTextSize(15);
+
+        surfaceView = new SurfaceView(this);
+        surfaceView.getHolder().addCallback(this);
+        int surfaceHeight = (int) (96 * getResources().getDisplayMetrics().density);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.addView(title);
+        content.addView(details);
+        content.addView(openBffButton);
+        content.addView(bffDetails);
+        content.addView(surfaceDetails);
+        content.addView(surfaceView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, surfaceHeight));
+        scroll.addView(content);
+        layout.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(layout);
+    }
+
+
+    private void openBffPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_OPEN_BFF);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_OPEN_BFF || resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        if (uri == null) {
+            bffDetails.setText("BFF selection returned no file URI.");
+            return;
+        }
+        openBffButton.setEnabled(false);
+        bffDetails.setText("Copying and validating the selected BFF archive...");
+        assetExecutor.execute(() -> inspectSelectedBff(uri));
+    }
+
+    private void inspectSelectedBff(Uri uri) {
+        File cachedFile = null;
+        try {
+            cachedFile = copyBffToCache(uri);
+            String result;
+            try (BffArchive archive = BffArchive.open(cachedFile)) {
+                BffArchive.Entry selected = null;
+                for (BffArchive.Entry entry : archive.getEntries()) {
+                    if (entry.getCompressionType() == 2 && entry.getUncompressedSize() > 0
+                            && (selected == null || entry.getUncompressedSize() < selected.getUncompressedSize())) {
+                        selected = entry;
+                    }
+                }
+                if (selected == null) {
+                    throw new IOException("Archive contains no non-empty type-2 XMem entry.");
+                }
+                byte[] decoded = archive.readEntry(selected, MainActivity::decodeXMemEntry);
+                CRC32 outputCrc = new CRC32();
+                outputCrc.update(decoded);
+                result = "BFF v3 metadata: PASS\n"
+                        + "Entries: " + archive.getEntryCount() + "\n"
+                        + "Compression counts: " + archive.getCompressionCounts() + "\n\n"
+                        + "Smallest XMem entry: " + selected.getName() + "\n"
+                        + "Stored bytes: " + selected.getCompressedSize() + "\n"
+                        + "Decoded bytes: " + decoded.length + "\n"
+                        + String.format(Locale.US, "Stored CRC32: %08x (verified)\n", selected.getStoredCrc32())
+                        + String.format(Locale.US, "Decoded CRC32: %08x\n", outputCrc.getValue())
+                        + "Go XMem C-shared decode: PASS";
+            }
+            final String report = result;
+            runOnUiThread(() -> {
+                if (!activityDestroyed) {
+                    bffDetails.setText(report);
+                    openBffButton.setEnabled(true);
+                }
+            });
+        } catch (Exception error) {
+            final String message = "BFF read/decode failed: " + error.getMessage();
+            runOnUiThread(() -> {
+                if (!activityDestroyed) {
+                    bffDetails.setText(message);
+                    openBffButton.setEnabled(true);
+                }
+            });
+        } finally {
+            if (cachedFile != null) {
+                // The archive and its bounded decoded-entry cache are closed before this file is removed.
+                //noinspection ResultOfMethodCallIgnored
+                cachedFile.delete();
+            }
+        }
+    }
+
+    private File copyBffToCache(Uri uri) throws IOException {
+        File target = new File(getCacheDir(), "selected-" + System.nanoTime() + ".bff");
+        InputStream source = getContentResolver().openInputStream(uri);
+        if (source == null) {
+            throw new IOException("Unable to open the selected document.");
+        }
+        long total = 0;
+        try (InputStream input = source; FileOutputStream output = new FileOutputStream(target)) {
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_BFF_ARCHIVE_BYTES) {
+                    throw new IOException("BFF archive exceeds the 1 GiB import limit.");
+                }
+                output.write(buffer, 0, count);
+            }
+        } catch (IOException error) {
+            //noinspection ResultOfMethodCallIgnored
+            target.delete();
+            throw error;
+        }
+        return target;
+    }
+
+    private static byte[] decodeXMemEntry(byte[] input, long expectedSize, long expectedCrc32)
+            throws IOException {
+        return nativeDecodeXMem(input, expectedSize, expectedCrc32);
+    }
+
+    private void probeSurface(SurfaceHolder holder, int width, int height) {
+        Surface surface = holder.getSurface();
+        if (surface == null || !surface.isValid() || width <= 0 || height <= 0) {
+            surfaceDetails.setText("Android surface: waiting for a valid non-zero size.");
+            return;
+        }
+        surfaceDetails.setText(
+                "Android surface: " + width + " x " + height +
+                "\nRecreating Vulkan surface/swapchain and presenting a diagnostic frame...");
+        surfaceDetails.setText(nativeSurfaceReport(surface));
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        surfaceDetails.setText("Android surface: created; waiting for its initial size.");
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        probeSurface(holder, width, height);
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder holder) {
+        surfaceDetails.setText("Android surface: destroyed; no Vulkan objects are retained.");
+    }
+
+    @Override
+    protected void onDestroy() {
+        activityDestroyed = true;
+        assetExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onPause() {
+        // The native probe is synchronous and releases every Vulkan object before returning.
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (surfaceView != null) {
+            SurfaceHolder holder = surfaceView.getHolder();
+            if (holder.getSurface() != null && holder.getSurface().isValid()) {
+                probeSurface(holder, surfaceView.getWidth(), surfaceView.getHeight());
+            }
+        }
     }
 }

@@ -68,7 +68,7 @@ jobs:
           test -s tests/test_inspect_bff_v3.py
           test -s .github/workflows/android-app.yml
           test -s .github/workflows/android-ndk-probe.yml
-          grep -q "Status: research scaffold" README.md
+          grep -q "Status: Android ARM64 diagnostic APK" README.md
           grep -q "NFS SHIFT 2 PC" README.md
           grep -q "metadata-only" docs/LOCAL_PC_ANALYSIS.md
           grep -q "Need for Speed: Shift 2 Unleashed" docs/TECHNICAL_RESEARCH.md

@@ -1,0 +1,119 @@
+name: XMem LZX validator
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "tools/xmemlzx/**"
+      - "tests/xmem-cshared/**"
+      - "tests/java/**"
+      - "scripts/test_bff_java.sh"
+      - "android/native/xmem_jni.cpp"
+      - "android/native/xmemlzx.h"
+      - "android/native/CMakeLists.txt"
+      - ".github/workflows/xmem-lzx-validator.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "tools/xmemlzx/**"
+      - "tests/xmem-cshared/**"
+      - "tests/java/**"
+      - "scripts/test_bff_java.sh"
+      - "android/native/xmem_jni.cpp"
+      - "android/native/xmemlzx.h"
+      - "android/native/CMakeLists.txt"
+      - ".github/workflows/xmem-lzx-validator.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: xmem-lzx-validator-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test chunk-aware XMem decoder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source snapshot (SHA-256 Git repository compatible)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.12"
+          cache-dependency-path: tools/xmemlzx/go.sum
+      - name: Export pinned LZX dependency source for offline verification
+        working-directory: tools/xmemlzx
+        shell: bash
+        run: |
+          set -euo pipefail
+          go mod download github.com/kentalee/go-lzx@v1.0.0
+          module_dir="$(go env GOPATH)/pkg/mod/github.com/kentalee/go-lzx@v1.0.0"
+          test -d "${module_dir}"
+          tar -czf "${RUNNER_TEMP}/go-lzx-v1.0.0-source.tar.gz" \
+            -C "$(dirname "${module_dir}")" "$(basename "${module_dir}")"
+      - name: Upload pinned LZX dependency source
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-lzx-v1.0.0-source
+          path: ${{ runner.temp }}/go-lzx-v1.0.0-source.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+      - name: Check formatting
+        working-directory: tools/xmemlzx
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l *.go)"
+      - name: Build and exercise C-shared ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/xmem-cshared"
+          mkdir -p "$out"
+          (cd tools/xmemlzx && go build -mod=readonly -buildmode=c-shared -o "$out/libxmemlzx.so" .)
+          cc -Wall -Wextra -Werror tests/xmem-cshared/test_xmem.c \
+            -I "$out" -L "$out" -Wl,-rpath,"$out" -lxmemlzx \
+            -o "$out/test_xmem_cshared"
+          "$out/test_xmem_cshared"
+      - name: Exercise Java to JNI to Go XMem bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/xmem-cshared"
+          c++ -std=c++17 -Wall -Wextra -Werror -fPIC -shared -DNFS2_HAS_GO_XMEM_DECODER=1 -I android/native -I "${JAVA_HOME}/include" -I "${JAVA_HOME}/include/linux" android/native/xmem_jni.cpp -L "$out" -Wl,-rpath,"$out" -lxmemlzx -o "$out/libnfs2_xmem_jni.so"
+          NFS2_HOST_XMEM_LIB="$out/libxmemlzx.so" NFS2_HOST_JNI_LIB="$out/libnfs2_xmem_jni.so" scripts/test_bff_java.sh
+      - name: Run unit and cross-chunk tests
+        working-directory: tools/xmemlzx
+        run: |
+          set -euo pipefail
+          go test -mod=readonly -v ./...
+          go vet -mod=readonly ./...
+          go build -mod=readonly -o "${RUNNER_TEMP}/xmemlzx" .
+          "${RUNNER_TEMP}/xmemlzx" -h >/dev/null
+
+          set +e
+          cli_output="$("${RUNNER_TEMP}/xmemlzx" \
+            -in "${RUNNER_TEMP}/missing.xmem" \
+            -out "${RUNNER_TEMP}/unused.bin" \
+            -expected-size 1 2>&1)"
+          cli_status=$?
+          set -e
+
+          test "${cli_status}" -eq 1
+          grep -F "read input:" <<<"${cli_output}"

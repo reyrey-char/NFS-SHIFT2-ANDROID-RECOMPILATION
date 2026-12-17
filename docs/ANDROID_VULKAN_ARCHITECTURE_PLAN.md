@@ -45,21 +45,29 @@ The current native probe:
 - creates a minimal Vulkan instance;
 - enumerates physical devices;
 - reports GPU vendor/device/API/driver information;
-- checks for a graphics queue family.
+- checks for a graphics queue family;
+- checks/enables `VK_KHR_surface` and `VK_KHR_android_surface` when available;
+- reports per-device `VK_KHR_swapchain` support;
+- enumerates concrete surface formats/color spaces and present modes;
+- reports surface extent limits, image-count bounds, supported usage flags, and transforms.
 
-It does not enumerate all extensions/features, create an Android surface/swapchain, or render a frame.
+The probe creates an Android surface, queries per-device present support and surface capabilities, creates a logical device when the required queue/extension/configuration checks pass, then creates a compatible swapchain, acquires an image, submits a render-pass clear, and presents one diagnostic frame. All Vulkan objects are released before the JNI call returns.
 
 Acceptance: CI builds the ARM64 native library, and a physical Android device produces a readable capability report.
 
 ## GFX-1 — Android window and presentation
 
-- Obtain an `ANativeWindow` from a valid Android surface.
-- Enable `VK_KHR_surface` and `VK_KHR_android_surface`.
-- Create `VkSurfaceKHR`, query capabilities/formats/present modes, and verify a present-capable queue.
-- Create/recreate a swapchain across surface and lifecycle changes.
-- Acquire, submit, synchronize, and present a clear-color test frame.
+- [x] Obtain an `ANativeWindow` from a valid Android surface in the diagnostic APK.
+- [x] Enable `VK_KHR_surface` and `VK_KHR_android_surface` and create/destroy `VkSurfaceKHR`.
+- [x] Query graphics/present queue availability, surface capabilities, surface format count, and present-mode count.
+- [x] Enumerate concrete surface formats and present modes.
+- [x] Recommend a compatible surface format, FIFO baseline present mode, and graphics/present queue-family pair; report color-attachment usage and composite-alpha capabilities.
+- [x] Create/destroy a logical device with `VK_KHR_swapchain` enabled and retrieve the selected graphics/present queues.
+- [x] Create a surface-compatible swapchain, query its image count, and destroy it cleanly.
+- [x] Acquire a swapchain image, submit a render-pass clear, synchronize with semaphores/fence, and present a clear-color test frame.
+- [x] Recreate the Vulkan instance/surface/device/swapchain and present a fresh diagnostic frame after surface-size changes, surface recreation, and Activity resume. This is a synchronous full rebuild rather than an in-place swapchain handoff; out-of-date results are reported and a subsequent lifecycle callback retries.
 
-Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer.
+Physical-device result (2026-12-17): verified on Mali-G615 MC6 (device API 1.3.247). Logical-device creation, swapchain creation (1100 × 288, five images), and `vkQueuePresentKHR` all returned `VK_SUCCESS` (0); the diagnostic dark-blue frame is visible in the app. This is a platform test, not a port of the game's renderer. Lifecycle recreation is implemented but repeated resize/destroy/resume stress testing remains unverified.
 
 ## GFX-2 — Frame pacing and profiling
 
@@ -87,7 +95,7 @@ Only after the PC executable and renderer behavior have been inspected:
 
 - The project currently has an Android diagnostic shell, not a completed renderer.
 - The PC game's D3D9 behavior has not yet been inspected from its executable.
-- No physical-device Vulkan surface/presentation test has been completed.
+- Vulkan surface, swapchain, and one clear-color frame have been verified on physical Mali-G615 MC6 hardware; lifecycle-recreation stress testing remains outstanding.
 - No game executable or assets are stored in this repository.
 
 ## References
