@@ -294,32 +294,72 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                 std::vector<VkQueueFamilyProperties> queues(queue_count);
                 vkGetPhysicalDeviceQueueFamilyProperties(
                     devices[i], &queue_count, queues.data());
-                bool device_present_queue = false;
+                const std::uint32_t no_queue = ~std::uint32_t{0};
+                std::uint32_t graphics_queue_index = no_queue;
+                std::uint32_t present_queue_index = no_queue;
                 for (std::uint32_t q = 0; q < queue_count; ++q) {
                     if (queues[q].queueCount == 0) {
                         continue;
+                    }
+                    if (graphics_queue_index == no_queue &&
+                        (queues[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0) {
+                        graphics_queue_index = q;
                     }
                     VkBool32 supported = VK_FALSE;
                     const VkResult support_result =
                         vkGetPhysicalDeviceSurfaceSupportKHR(
                             devices[i], q, surface, &supported);
-                    if (support_result == VK_SUCCESS && supported == VK_TRUE) {
-                        device_present_queue = true;
-                        any_present_queue = true;
-                        break;
+                    if (support_result == VK_SUCCESS && supported == VK_TRUE &&
+                        present_queue_index == no_queue) {
+                        present_queue_index = q;
                     }
                 }
+                if (present_queue_index != no_queue) {
+                    any_present_queue = true;
+                }
+
                 VkSurfaceCapabilitiesKHR capabilities{};
                 const VkResult caps_result =
                     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
                         devices[i], surface, &capabilities);
-                char line[160]{};
+                std::uint32_t format_count = 0;
+                const VkResult formats_result =
+                    vkGetPhysicalDeviceSurfaceFormatsKHR(
+                        devices[i], surface, &format_count, nullptr);
+                std::uint32_t present_mode_count = 0;
+                const VkResult modes_result =
+                    vkGetPhysicalDeviceSurfacePresentModesKHR(
+                        devices[i], surface, &present_mode_count, nullptr);
+
+                char line[320]{};
                 std::snprintf(line, sizeof(line),
-                    "Device %u present queue: %s; surface capabilities: %s\n",
+                    "Device %u graphics queue: %s; present queue: %s\n"
+                    "  Surface capabilities: %s; formats: %s (%u); present modes: %s (%u)\n",
                     i + 1,
-                    device_present_queue ? "available" : "not found",
-                    caps_result == VK_SUCCESS ? "available" : "query failed");
+                    graphics_queue_index == no_queue ? "not found" : "available",
+                    present_queue_index == no_queue ? "not found" : "available",
+                    caps_result == VK_SUCCESS ? "available" : "query failed",
+                    formats_result == VK_SUCCESS ? "available" : "query failed",
+                    format_count,
+                    modes_result == VK_SUCCESS ? "available" : "query failed",
+                    present_mode_count);
                 report += line;
+                if (caps_result == VK_SUCCESS) {
+                    char extent_line[160]{};
+                    std::snprintf(extent_line, sizeof(extent_line),
+                        "  Image count: min %u, max %u; current extent: %u x %u\n",
+                        capabilities.minImageCount,
+                        capabilities.maxImageCount,
+                        capabilities.currentExtent.width,
+                        capabilities.currentExtent.height);
+                    report += extent_line;
+                }
+                if (graphics_queue_index != no_queue &&
+                    present_queue_index != no_queue) {
+                    report += graphics_queue_index == present_queue_index
+                        ? "  Graphics/present queue: same family\n"
+                        : "  Graphics/present queue: separate families\n";
+                }
             }
             report += any_present_queue
                 ? "Present support: available on at least one queue family."
