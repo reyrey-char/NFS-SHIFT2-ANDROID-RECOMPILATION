@@ -65,7 +65,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add Android `SurfaceView` / `ANativeWindow` probing, create/destroy `VkSurfaceKHR`, enumerate surface formats/present modes, recommend a configuration, create a logical device, and create/query/destroy a swapchain (latest CI validation pending).
 - [ ] Install and run the diagnostic APK on a physical Android device.
 - [ ] Prove a minimal CPU translation/runtime test can compile and execute on Android ARM64.
-- [ ] Create a logical device/swapchain and present a test frame.
+- [x] Create a logical device/swapchain and submit/present a clear-color test frame in the diagnostic probe.\n- [ ] Validate the frame on physical Android hardware and handle surface recreation.
 - [ ] Integrate only the game systems that have passed the preceding feasibility gates.
 
 ## Phase 5 — validation

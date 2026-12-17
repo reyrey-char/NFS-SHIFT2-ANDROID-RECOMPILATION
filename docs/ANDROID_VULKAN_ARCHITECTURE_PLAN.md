@@ -64,7 +64,7 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 - [x] Recommend a compatible surface format, FIFO baseline present mode, and graphics/present queue-family pair; report color-attachment usage and composite-alpha capabilities.
 - [x] Create/destroy a logical device with `VK_KHR_swapchain` enabled and retrieve the selected graphics/present queues.
 - [x] Create a surface-compatible swapchain, query its image count, and destroy it cleanly.
-- [ ] Acquire a swapchain image, submit a clear-color command, and present a frame.
+- [x] Acquire a swapchain image, submit a render-pass clear, synchronize with semaphores/fence, and present a clear-color test frame.
 - [ ] Recreate the swapchain across surface-size and Android lifecycle changes.
 
 Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer. The checked items above are implementation status only; CI and physical-device validation remain separate gates.
