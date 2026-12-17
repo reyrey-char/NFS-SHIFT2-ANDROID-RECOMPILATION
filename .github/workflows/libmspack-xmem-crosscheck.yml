@@ -1,11 +1,11 @@
-name: Independent libmspack XMem cross-check build
+name: Independent OpenAssetTools XMem cross-check build
 on:
   push:
     branches:
       - verify/libmspack-xmem-crosscheck
     paths:
       - .github/workflows/libmspack-xmem-crosscheck.yml
-      - tools/xmemlzx/reference/libmspack_chunked.c
+      - tools/xmemlzx/reference/openassettools_xmem.c
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,38 +14,43 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Fetch pinned source inputs
+      - name: Fetch pinned reference source
         run: |
-          git clone https://github.com/kyz/libmspack.git /tmp/libmspack
-          git -C /tmp/libmspack checkout 4df0e3d2ba6557ff54574a7182888f8546815315
+          mkdir -p /tmp/oat-lzx
+          BASE=https://raw.githubusercontent.com/Laupetin/OpenAssetTools/e1e410b13757eaf7eb5fa8fce69d08928da4bab1
+          curl -fsSL "$BASE/thirdparty/lzx/lzx.c" -o /tmp/oat-lzx/lzx.c
+          curl -fsSL "$BASE/thirdparty/lzx/lzx.h" -o /tmp/oat-lzx/lzx.h
+          curl -fsSL "$BASE/LICENSE" -o /tmp/oat-lzx/GPL-3.0.txt
           curl -fsSL \
-            https://raw.githubusercontent.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/verify/libmspack-xmem-crosscheck/tools/xmemlzx/reference/libmspack_chunked.c \
-            -o /tmp/libmspack_chunked.c
-      - name: Build independent chunk-reset decoder
+            https://raw.githubusercontent.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/verify/libmspack-xmem-crosscheck/tools/xmemlzx/reference/openassettools_xmem.c \
+            -o /tmp/oat-lzx/openassettools_xmem.c
+      - name: Build independent XMem decoder
         run: |
-          cc -std=c99 -O2 -Wall -Wextra -Werror \
-            -D_FILE_OFFSET_BITS=64 -D_POSIX_C_SOURCE=200809L \
-            -I/tmp/libmspack/libmspack/mspack \
-            /tmp/libmspack_chunked.c \
-            /tmp/libmspack/libmspack/mspack/lzxd.c \
-            -o /tmp/libmspack-xmem-reference
+          cc -std=c99 -O2 -Wall -Wextra \
+            -I/tmp/oat-lzx \
+            /tmp/oat-lzx/openassettools_xmem.c /tmp/oat-lzx/lzx.c \
+            -o /tmp/openassettools-xmem-reference
           set +e
-          /tmp/libmspack-xmem-reference >/tmp/usage.txt 2>&1
+          /tmp/openassettools-xmem-reference >/tmp/usage.txt 2>&1
           rc=$?
           set -e
           test "$rc" -eq 2
           grep -q '^usage:' /tmp/usage.txt
-      - name: Package tool and license notice
+      - name: Package binary, source and license
         run: |
-          mkdir -p /tmp/reference-tool
-          cp /tmp/libmspack-xmem-reference /tmp/reference-tool/
-          cp /tmp/libmspack/libmspack/COPYING.LIB /tmp/reference-tool/LGPL-2.1.txt
+          mkdir -p /tmp/oat-reference
+          cp /tmp/openassettools-xmem-reference /tmp/oat-reference/
+          cp /tmp/oat-lzx/lzx.c /tmp/oat-reference/
+          cp /tmp/oat-lzx/lzx.h /tmp/oat-reference/
+          cp /tmp/oat-lzx/openassettools_xmem.c /tmp/oat-reference/
+          cp /tmp/oat-lzx/GPL-3.0.txt /tmp/oat-reference/
           printf '%s\n' \
-            'Built from kyz/libmspack commit 4df0e3d2ba6557ff54574a7182888f8546815315.' \
-            'The executable is a temporary local-validation aid; no game data is included.' \
-            > /tmp/reference-tool/NOTICE.txt
+            'OpenAssetTools commit e1e410b13757eaf7eb5fa8fce69d08928da4bab1.' \
+            'LZX reference implementation is GPL-2.0-or-later; project license text is included.' \
+            'No proprietary game assets are included in this artifact.' \
+            > /tmp/oat-reference/NOTICE.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: libmspack-xmem-reference-tool
-          path: /tmp/reference-tool/
+          name: openassettools-xmem-reference
+          path: /tmp/oat-reference/
           retention-days: 7
