@@ -71,6 +71,9 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [x] Build native libraries for arm64-v8a in CI.
 - [x] Package a diagnostic Android app shell in CI.
 - [x] Install and run the diagnostic APK on a physical Android device (Mali-G615 MC6).
+- [ ] Build and link the Go XMem decoder as an Android ARM64 C-shared library and call it from JNI with a synthetic XMem/LZX sample (implementation committed; CI build pending).
+- [ ] Verify the Go C-shared decode result on a physical Android device; measure library size, startup cost, peak memory, and throughput.
+- [ ] Integrate actual BFF asset loading, caching, and decoded-asset lifecycle.
 - [ ] Package only original project code and legally distributable dependencies.
 - [ ] Test on real ARM64 devices and multiple GPU vendors.
 - [ ] Record minimum Android API, CPU ISA, Vulkan requirements, memory use, and limitations.

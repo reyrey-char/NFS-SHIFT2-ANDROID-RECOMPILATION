@@ -79,6 +79,9 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Install and run the diagnostic APK on a physical Android device (Mali-G615 MC6; Vulkan API 1.3.247).
 - [x] Integrate the tiny x86→AArch64 translation smoke test into the ARM64 diagnostic APK; CI compile/package is not device-execution proof.
 - [ ] Confirm the generated-code result on physical Android ARM64 hardware.
+- [ ] Build and link the Go XMem decoder as an Android ARM64 C-shared library and call it from JNI with a synthetic XMem/LZX sample (implementation committed; CI build pending).
+- [ ] Verify the Go C-shared decode result on a physical Android ARM64 device; measure library size, startup cost, peak memory, and throughput.
+- [ ] Integrate actual BFF asset loading, caching, and decoded-asset lifecycle into the Android runtime.
 - [x] Create a logical device/swapchain and submit/present a clear-color test frame in the diagnostic probe.
 - [x] Rebuild Vulkan presentation resources after surface-size changes, surface recreation, and Activity resume (implementation complete; physical-device verification pending).
 - [x] Validate one clear-color frame presentation on physical Android hardware (`vkQueuePresentKHR` returned `VK_SUCCESS`).

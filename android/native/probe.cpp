@@ -6,6 +6,9 @@
 #include <unistd.h>
 
 #include "x86_tiny_translator.h"
+#if defined(NFS2_HAS_GO_XMEM_DECODER)
+#include "xmemlzx.h"
+#endif
 #include <string>
 #include <vector>
 
@@ -1025,5 +1028,42 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_org_nfs2_probe_MainActivity_nativeCpuTranslationReport(
         JNIEnv* env, jclass) {
     const std::string report = cpu_translation_report();
+    return env->NewStringUTF(report.c_str());
+}
+
+
+static std::string go_xmem_decoder_report() {
+#if defined(NFS2_HAS_GO_XMEM_DECODER)
+    std::uint8_t sample[] = {
+        0xff, 0x00, 0x03, 0x00, 0x13,
+        0x00, 0x30, 0x30, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x61, 0x62, 0x63, 0x00, 0x00, 0x00, 0x00, 0x00,
+    };
+    std::uint8_t output[8]{};
+    std::size_t output_length = 0;
+    const std::uint32_t version = XMemDecoderVersion();
+    const int result = XMemDecode(
+        sample, sizeof(sample), output, sizeof(output), &output_length,
+        3, 0x41D9ACFCU);
+    if (result != 0) {
+        char message[128]{};
+        std::snprintf(message, sizeof(message),
+            "Go XMem C-shared v%u: synthetic decode failed (status %d).",
+            version, result);
+        return message;
+    }
+    if (output_length != 3 || std::memcmp(output, "abc", 3) != 0) {
+        return "Go XMem C-shared: output did not match synthetic abc sample.";
+    }
+    return "Go XMem C-shared v1: synthetic XMem→LZX decode PASS (abc, 3 bytes); stored CRC verified.";
+#else
+    return "Go XMem C-shared library is not linked into this build.";
+#endif
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_nfs2_probe_MainActivity_nativeGoXMemReport(JNIEnv* env, jclass) {
+    const std::string report = go_xmem_decoder_report();
     return env->NewStringUTF(report.c_str());
 }

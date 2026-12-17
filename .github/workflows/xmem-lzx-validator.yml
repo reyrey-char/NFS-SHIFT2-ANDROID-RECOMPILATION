@@ -5,11 +5,13 @@ on:
     branches: ["main"]
     paths:
       - "tools/xmemlzx/**"
+      - "tests/xmem-cshared/**"
       - ".github/workflows/xmem-lzx-validator.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "tools/xmemlzx/**"
+      - "tests/xmem-cshared/**"
       - ".github/workflows/xmem-lzx-validator.yml"
   workflow_dispatch:
 
@@ -39,7 +41,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.x"
+          go-version: "1.26.12"
           cache-dependency-path: tools/xmemlzx/go.sum
       - name: Export pinned LZX dependency source for offline verification
         working-directory: tools/xmemlzx
@@ -63,6 +65,17 @@ jobs:
         run: |
           set -euo pipefail
           test -z "$(gofmt -l *.go)"
+      - name: Build and exercise C-shared ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/xmem-cshared"
+          mkdir -p "$out"
+          (cd tools/xmemlzx && go build -mod=readonly -buildmode=c-shared -o "$out/libxmemlzx.so" .)
+          cc -Wall -Wextra -Werror tests/xmem-cshared/test_xmem.c \
+            -I "$out" -L "$out" -Wl,-rpath,"$out" -lxmemlzx \
+            -o "$out/test_xmem_cshared"
+          "$out/test_xmem_cshared"
       - name: Run unit and cross-chunk tests
         working-directory: tools/xmemlzx
         run: |

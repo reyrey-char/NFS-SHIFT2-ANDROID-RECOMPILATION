@@ -6,6 +6,8 @@ on:
     paths:
       - "app/**"
       - "android/**"
+      - "tools/xmemlzx/**"
+      - "scripts/build_android_xmem_decoder.sh"
       - "settings.gradle"
       - "build.gradle"
       - "gradle.properties"
@@ -15,6 +17,8 @@ on:
     paths:
       - "app/**"
       - "android/**"
+      - "tools/xmemlzx/**"
+      - "scripts/build_android_xmem_decoder.sh"
       - "settings.gradle"
       - "build.gradle"
       - "gradle.properties"
@@ -56,6 +60,14 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1"
 
+      - name: Set up Go 1.26.12
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.12"
+
+      - name: Build Go XMem decoder for Android ARM64
+        run: scripts/build_android_xmem_decoder.sh
+
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -72,7 +84,8 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -q "org.nfs2.probe.debug"
           unzip -l "$APK" | grep -q "lib/arm64-v8a/libnfs2_android_probe.so"
-          echo "Android ARM64 debug APK and native library are present."
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libxmemlzx.so"
+          echo "Android ARM64 debug APK, JNI probe, and Go XMem decoder are present."
 
       - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4

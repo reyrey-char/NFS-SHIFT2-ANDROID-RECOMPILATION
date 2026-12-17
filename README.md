@@ -27,7 +27,7 @@ The PC asset ecosystem is also a practical advantage for offline inspection: sev
 ## Repository layout
 
 - `.github/workflows/` — scaffold checks, Android NDK probe, Android APK build, and isolated XMem decoder tests.
-- `android/native/` — Android ARM64 Vulkan probe, JNI bridge, and bounded x86-32 → AArch64 translation proof of concept.
+- `android/native/` — Android ARM64 Vulkan probe, JNI bridge, bounded x86-32 → AArch64 translation proof, and Go XMem decoder C-shared integration.
 - `app/` — Java Android diagnostic shell, restricted to ARM64.
 - Gradle root files — reproducible Android application build configuration.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
@@ -35,6 +35,7 @@ The PC asset ecosystem is also a practical advantage for offline inspection: sev
 - `scripts/inspect_bff.py` — conservative BFF signature inventory.
 - `scripts/inspect_bff_v3.py` — bounds-checked metadata parser for the observed v3 archive variant.
 - `scripts/extract_bff_entry.py` — extracts type-0 stored entries with size/CRC verification or raw type-2 XMem payloads with stored-CRC verification; does not decompress XMem.
+- `scripts/build_android_xmem_decoder.sh` — builds the pinned Go XMem decoder as an Android ARM64 C-shared library for the diagnostic APK.
 - `tools/xmemlzx/` — offline chunk-aware XMem/LZX validator (MIT decoder dependency; no game assets included).
 - `src/` — future original project code and compatibility components.
 - `tests/` — synthetic PE parser tests and future tests for project-owned code.
@@ -60,11 +61,13 @@ Use game data from a copy you are legally entitled to use, subject to local law.
 
 ## Current limitations
 
-The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. The XMem validator has been run locally against all type-2 entries in seven supplied BFF archives: 4,120 entries, 6,391 blocks, and 128,780,457 output bytes compare byte-for-byte equal between the project's Go ChunkDecoder and an independent OpenAssetTools LZX reference, with zero failures. The Go CLI also verifies each complemented BFF stored-input CRC. This proves compatibility for these seven archives only; other BFF variants, type-1 zlib/type-3 Oodle entries, and Android runtime integration remain unverified. The supplied `SHIFT2U.exe` has also received a metadata-only PE pass; the supplied DLL ZIP contains only localized GDFBinary resources and `activation.x86.dll`, not the complete runtime dependency set. A tiny x86-32 → AArch64 translator now covers only `MOV EAX,imm32`, `ADD/SUB/XOR EAX,imm32`, and `RET`; host tests verify exact emitted words, and the Android probe APK attempts to execute one harmless translated sample using RW→RX memory. This is a feasibility smoke test only, not a game-code translator; its physical-device execution result remains pending. None of these workflows translates or recompiles the PC game. The exact edition/patch, complete dynamic module graph, x86 CPU requirements, Windows compatibility strategy, and renderer path remain unresolved.
+The scaffold workflow validates repository documents. The Android NDK and APK workflows are configured to build the native JNI probe and Go XMem decoder as ARM64 shared libraries, link them, and package both libraries; CI verification is pending. The APK includes a synthetic Go decoder call through JNI. The XMem validator has been run locally against all type-2 entries in seven supplied BFF archives: 4,120 entries, 6,391 blocks, and 128,780,457 output bytes compare byte-for-byte equal between the project's Go ChunkDecoder and an independent OpenAssetTools LZX reference, with zero failures. The Go CLI also verifies each complemented BFF stored-input CRC. This proves compatibility for these seven archives only; other BFF variants, type-1 zlib/type-3 Oodle entries, physical-device execution, and real BFF asset loading remain unverified. The supplied `SHIFT2U.exe` has also received a metadata-only PE pass; the supplied DLL ZIP contains only localized GDFBinary resources and `activation.x86.dll`, not the complete runtime dependency set. A tiny x86-32 → AArch64 translator now covers only `MOV EAX,imm32`, `ADD/SUB/XOR EAX,imm32`, and `RET`; host tests verify exact emitted words, and the Android probe APK attempts to execute one harmless translated sample using RW→RX memory. This is a feasibility smoke test only, not a game-code translator; its physical-device execution result remains pending. None of these workflows translates or recompiles the PC game. The exact edition/patch, complete dynamic module graph, x86 CPU requirements, Windows compatibility strategy, and renderer path remain unresolved.
 
 ## Research documents
 
 - [Tiny x86-32 → AArch64 translation proof](docs/CPU_TRANSLATION_PROTOTYPE.md)
+- [Android Go XMem decoder integration](docs/ANDROID_XMEM_DECODER_INTEGRATION.md)
+- [Full XMem byte-comparison report](docs/game-build-notes/xmem-byte-comparison-all-entries.md)
 - [Technical research and architecture](docs/TECHNICAL_RESEARCH.md)
 - [Game input and local analysis checklist](docs/INPUT_CHECKLIST.md)
 - [Local PC executable analysis tool](docs/LOCAL_PC_ANALYSIS.md)

@@ -13,12 +13,14 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
     static {
+        System.loadLibrary("xmemlzx");
         System.loadLibrary("nfs2_android_probe");
     }
 
     private static native String nativeTarget();
     private static native String nativeVulkanReport();
     private static native String nativeCpuTranslationReport();
+    private static native String nativeGoXMemReport();
     private static native String nativeSurfaceReport(Surface surface);
 
     private TextView surfaceDetails;
@@ -44,6 +46,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 "Native library: loaded\n" +
                 "Target: " + nativeTarget() + "\n\n" +
                 "CPU translation proof:\n" + nativeCpuTranslationReport() + "\n\n" +
+                "Go XMem decoder integration:\n" + nativeGoXMemReport() + "\n\n" +
                 nativeVulkanReport() + "\n\n" +
                 "Diagnostic only: Vulkan surface/swapchain probe; no game code, assets, or game renderer is included.");
         details.setTextSize(15);
