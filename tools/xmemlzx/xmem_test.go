@@ -3,7 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"hash/crc32"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	lzx "github.com/kentalee/go-lzx"
@@ -178,4 +182,46 @@ func TestBFFStoredCRC32UsesComplementedIEEEChecksum(t *testing.T) {
 	if got := crc32.ChecksumIEEE([]byte(input)); got != 0xcbf43926 {
 		t.Fatalf("test vector IEEE CRC32 = %08x, want cbf43926", got)
 	}
+}
+
+func TestRunValidatesBFFStoredCRCNotDecodedOutputCRC(t *testing.T) {
+	input := encodeExtendedXMemBlock(makeUncompressedLZXPrefix([]byte("abc"), 3, true), 3)
+	dir := t.TempDir()
+	inputPath := filepath.Join(dir, "input.xmem")
+	if err := os.WriteFile(inputPath, input, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("accepts stored BFF CRC", func(t *testing.T) {
+		outputPath := filepath.Join(dir, "valid.bin")
+		var stdout, stderr bytes.Buffer
+		expected := fmt.Sprintf("%08x", bffStoredCRC32(input))
+		code := run([]string{"-in", inputPath, "-out", outputPath, "-expected-size", "3", "-expected-crc32", expected}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("run() exit = %d, stderr=%q stdout=%q", code, stderr.String(), stdout.String())
+		}
+		if !strings.Contains(stdout.String(), "stored_crc32_match=true") {
+			t.Fatalf("stored CRC match was not reported: %q", stdout.String())
+		}
+		decoded, err := os.ReadFile(outputPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(decoded, []byte("abc")) {
+			t.Fatalf("decoded output = %q, want abc", decoded)
+		}
+	})
+
+	t.Run("rejects decoded-output CRC as BFF CRC", func(t *testing.T) {
+		outputPath := filepath.Join(dir, "wrong-crc.bin")
+		var stdout, stderr bytes.Buffer
+		outputCRC := fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte("abc")))
+		code := run([]string{"-in", inputPath, "-out", outputPath, "-expected-size", "3", "-expected-crc32", outputCRC}, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("run() exit = %d, want 1; stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "stored_crc32_match=false") {
+			t.Fatalf("stored CRC mismatch was not reported: %q", stdout.String())
+		}
+	})
 }

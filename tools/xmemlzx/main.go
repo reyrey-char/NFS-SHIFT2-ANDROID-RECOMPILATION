@@ -99,7 +99,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	inputPath := flags.String("in", "", "input raw XMem stream")
 	outputPath := flags.String("out", "", "decoded output file")
 	expectedSize := flags.Uint64("expected-size", 0, "expected decoded size from BFF metadata (required)")
-	expectedCRC := flags.String("expected-crc32", "", "optional expected CRC32 in hexadecimal")
+	expectedCRC := flags.String("expected-crc32", "", "optional BFF stored CRC32 in hexadecimal")
 	windowBits := flags.Int("window-bits", 17, "LZX window bits (default 17)")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
