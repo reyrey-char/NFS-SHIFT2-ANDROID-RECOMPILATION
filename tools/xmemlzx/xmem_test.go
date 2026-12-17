@@ -97,8 +97,16 @@ func TestDecodeAcrossXMemChunkBoundary(t *testing.T) {
 	firstPayload := makeUncompressedLZXPrefix([]byte("abc"), 6, true)
 	secondPayload := []byte("def")
 	thirdPayload := makeUncompressedLZXPrefix([]byte("ghi"), 3, false)
-	input := append(encodeExtendedXMemBlock(firstPayload, 3), encodeExtendedXMemBlock(secondPayload, 3)...)
-	input = append(input, encodeExtendedXMemBlock(thirdPayload, 3)...)
+	firstBlock := encodeExtendedXMemBlock(firstPayload, 3)
+	secondBlock := encodeExtendedXMemBlock(secondPayload, 3)
+	thirdBlock := encodeExtendedXMemBlock(thirdPayload, 3)
+	// Non-zero suffix bytes are visible to compressed bitstream lookahead,
+	// but must not be mistaken for raw bytes in an uncompressed LZX block.
+	copy(firstBlock[len(firstBlock)-5:], []byte{0x91, 0x82, 0x73, 0x64, 0x55})
+	copy(secondBlock[len(secondBlock)-5:], []byte{0xa1, 0xb2, 0xc3, 0xd4, 0xe5})
+	copy(thirdBlock[len(thirdBlock)-5:], []byte{0xf1, 0xe2, 0xd3, 0xc4, 0xb5})
+	input := append(firstBlock, secondBlock...)
+	input = append(input, thirdBlock...)
 
 	blocks, err := parseXMemBlocks(input)
 	if err != nil {
