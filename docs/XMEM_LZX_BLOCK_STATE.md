@@ -109,14 +109,14 @@ For a payload inside the contiguous XMem entry, those bytes are the actual
 following bytes (the next short header or the extended suffix). Raw
 uncompressed-block copies have a separate payload-length check.
 
-The validator supplies up to two real bytes following each payload. These are sufficient for the dependency's ordinary bit refills on the two inspected samples:
+The validator supplies up to two real bytes following each payload. The source audit supports that allowance for the configured 17-bit window and the inspected samples:
 
-- `HuffmanTree.Decode()` peeks at most 16 bits (`maxHuffmanCodeBits`).
-- The other compressed-block and block-header bit-field reads are at most 16 bits.
+- `HuffmanTree.Decode()` peeks at most 16 bits.
+- With `WindowBits=17`, the position-slot table used by the decoder limits match-offset extra bits to 15.
+- An LZX block header reads a 3-bit type followed by a 24-bit decoded length. The first read obtains a 16-bit word and leaves 13 cached bits; the 24-bit field therefore needs only one additional 16-bit word (two bytes).
 - The only 32-bit `ReadBits` call is the optional Intel file-size field, read immediately after the stream's initial one-bit marker. Both supplied samples have that marker clear, as verified from their first LZX words (`1e20` for Alpental and `1120` for Cobra).
-- `BitStream.readWord()` obtains one 16-bit word per refill. Therefore, after the two real lookahead bytes have been supplied, the decoder does not need its two virtual zero bytes to complete a refill at these XMem boundaries.
 
-The dependency still appends two virtual zero bytes after every supplied chunk, so the API is more permissive in principle. The source audit narrows the concern for these two samples but does not prove the actual bytes consumed during their decode, nor does it establish equivalence for streams with a set Intel marker or other future decoder changes. Do not fork the dependency on this theoretical difference alone. Confirm actual decode results and CRC behavior against trusted output before approving compatibility.
+Thus the ordinary block-header and match-offset paths need no more than two bytes beyond a chunk's compressed payload, which the validator supplies from the contiguous XMem stream. The dependency still appends two virtual zero bytes after every supplied chunk, but the source audit does not identify a path in these configured sample streams that needs those additional bytes. This is a source-level bound, not an observation of actual decoder consumption; confirm real output and CRC behavior against trusted output before approving compatibility.
 
 References:
 - [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
