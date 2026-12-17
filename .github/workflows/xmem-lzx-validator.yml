@@ -6,12 +6,22 @@ on:
     paths:
       - "tools/xmemlzx/**"
       - "tests/xmem-cshared/**"
+      - "tests/java/**"
+      - "scripts/test_bff_java.sh"
+      - "android/native/xmem_jni.cpp"
+      - "android/native/xmemlzx.h"
+      - "android/native/CMakeLists.txt"
       - ".github/workflows/xmem-lzx-validator.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "tools/xmemlzx/**"
       - "tests/xmem-cshared/**"
+      - "tests/java/**"
+      - "scripts/test_bff_java.sh"
+      - "android/native/xmem_jni.cpp"
+      - "android/native/xmemlzx.h"
+      - "android/native/CMakeLists.txt"
       - ".github/workflows/xmem-lzx-validator.yml"
   workflow_dispatch:
 
@@ -38,6 +48,11 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
             | tar -xz --strip-components=1
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -76,6 +91,13 @@ jobs:
             -I "$out" -L "$out" -Wl,-rpath,"$out" -lxmemlzx \
             -o "$out/test_xmem_cshared"
           "$out/test_xmem_cshared"
+      - name: Exercise Java to JNI to Go XMem bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/xmem-cshared"
+          c++ -std=c++17 -Wall -Wextra -Werror -fPIC -shared -DNFS2_HAS_GO_XMEM_DECODER=1 -I android/native -I "${JAVA_HOME}/include" -I "${JAVA_HOME}/include/linux" android/native/xmem_jni.cpp -L "$out" -Wl,-rpath,"$out" -lxmemlzx -o "$out/libnfs2_xmem_jni.so"
+          NFS2_HOST_XMEM_LIB="$out/libxmemlzx.so" NFS2_HOST_JNI_LIB="$out/libnfs2_xmem_jni.so" scripts/test_bff_java.sh
       - name: Run unit and cross-chunk tests
         working-directory: tools/xmemlzx
         run: |

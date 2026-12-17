@@ -12,7 +12,9 @@ import java.util.zip.CRC32;
 public final class BffArchiveHostTest {
     private static final byte[] XMEM = {(byte)0xff,0,3,0,19,0,0x30,0x30,0,1,0,0,0,1,0,0,0,1,0,0,0,0x61,0x62,0x63,0,0,0,0,0};
     public static void main(String[] args) throws Exception {
-        storedAndCache(); xmemBridgeAndCache(); rejectsBadCrc(); rejectsUnsupportedType(); rejectsBadSignature();
+        storedAndCache(); xmemBridgeAndCache();
+        if (System.getProperty("nfs2.jni.library") != null) testNativeJniBridge();
+        rejectsBadCrc(); rejectsUnsupportedType(); rejectsBadSignature();
         if (args.length>0) inspectRealArchive(new File(args[0]));
         System.out.println("BFF Java host tests passed.");
     }
@@ -41,6 +43,11 @@ public final class BffArchiveHostTest {
             check(new String(a.readEntry(e,decoder),"US-ASCII").equals("abc"),"XMem decode");
             a.readEntry(e,decoder); check(calls.get()==1,"XMem cache hit");
         } finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void testNativeJniBridge() throws Exception {
+        byte[] decoded = MainActivity.nativeDecodeXMem(XMEM, 3, crc(XMEM));
+        check(new String(decoded, "US-ASCII").equals("abc"), "native JNI XMem decode");
+        expectIo(() -> MainActivity.nativeDecodeXMem(XMEM, 3, crc(XMEM) ^ 1L), "status -3");
     }
     private static void rejectsBadCrc() throws Exception {
         File f=fixture("bad.bin",0,4,new byte[]{'D','A','T','A'},true);
@@ -80,11 +87,17 @@ public final class BffArchiveHostTest {
             for(BffArchive.Entry e:a.getEntries()) if(e.getCompressionType()==2 && e.getUncompressedSize()>0
                     && (smallest==null || e.getUncompressedSize()<smallest.getUncompressedSize())) smallest=e;
             final BffArchive.Entry selected=smallest;
-            byte[] probe=a.readEntry(selected,(payload,size,stored)->{
-                check(payload.length==selected.getCompressedSize(),"real XMem payload");
-                check(size==selected.getUncompressedSize() && stored==selected.getStoredCrc32(),"real XMem metadata");
-                return new byte[(int)size];
-            });
+            BffArchive.XMemDecoder decoder;
+            if (System.getProperty("nfs2.jni.library") != null) {
+                decoder = MainActivity::nativeDecodeXMem;
+            } else {
+                decoder = (payload,size,stored)->{
+                    check(payload.length==selected.getCompressedSize(),"real XMem payload");
+                    check(size==selected.getUncompressedSize() && stored==selected.getStoredCrc32(),"real XMem metadata");
+                    return new byte[(int)size];
+                };
+            }
+            byte[] probe=a.readEntry(selected,decoder);
             check(probe.length==selected.getUncompressedSize(),"real XMem bridge");
             System.out.println("Real BFF: entries="+a.getEntryCount()+" types="+a.getCompressionCounts()
                     +" smallestXMem="+selected.getName()+" "+selected.getCompressedSize()+"->"+selected.getUncompressedSize());

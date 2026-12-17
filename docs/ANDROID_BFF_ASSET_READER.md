@@ -29,7 +29,7 @@ The diagnostic Android app can import a local BFF archive through the Storage Ac
 - Host JVM synthetic tests: stored entry read, cache isolation/clear/close, injected XMem decoder bridge, CRC rejection, unsupported compression, and malformed signature.
 - Host JVM real-archive tests: all seven supplied BFF files parsed successfully; type-0 entries were read and CRC-checked; the smallest type-2 entry in each archive passed payload/metadata validation through the decoder callback.
 - Host Go C-shared ABI: a real 234-byte type-2 entry from Alpental.bff decoded successfully to its declared 321-byte output through the C ABI; this is separate from the Java host parser test.
-- Android CI: the host JVM test script is added to the APK workflow; the new combined commit's CI result is pending.
+- Android CI: the APK workflow runs host JVM parser tests; the XMem workflow builds the host Go C-shared library and the same JNI source used by Android, then runs Java -> JNI -> Go synthetic decode and CRC-error tests. The new combined commit's CI result is pending.
 - Physical Android device: SAF import and real BFF XMem decode remain unverified.
 
 ## Not yet implemented

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 project(nfs2_android_probe LANGUAGES CXX)
 
-add_library(nfs2_android_probe SHARED probe.cpp x86_tiny_translator.cpp)
+add_library(nfs2_android_probe SHARED probe.cpp x86_tiny_translator.cpp xmem_jni.cpp)
 
 target_compile_features(nfs2_android_probe PRIVATE cxx_std_17)
 target_compile_definitions(nfs2_android_probe PRIVATE VK_USE_PLATFORM_ANDROID_KHR)
