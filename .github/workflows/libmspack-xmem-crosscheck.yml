@@ -14,20 +14,19 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: verify/libmspack-xmem-crosscheck
-          fetch-depth: 0
-      - name: Fetch pinned libmspack source
+      - name: Fetch pinned source inputs
         run: |
           git clone https://github.com/kyz/libmspack.git /tmp/libmspack
           git -C /tmp/libmspack checkout 4df0e3d2ba6557ff54574a7182888f8546815315
+          curl -fsSL \
+            https://raw.githubusercontent.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/verify/libmspack-xmem-crosscheck/tools/xmemlzx/reference/libmspack_chunked.c \
+            -o /tmp/libmspack_chunked.c
       - name: Build independent chunk-reset decoder
         run: |
           cc -std=c99 -O2 -Wall -Wextra -Werror \
             -D_FILE_OFFSET_BITS=64 -D_POSIX_C_SOURCE=200809L \
             -I/tmp/libmspack/libmspack/mspack \
-            tools/xmemlzx/reference/libmspack_chunked.c \
+            /tmp/libmspack_chunked.c \
             /tmp/libmspack/libmspack/mspack/lzxd.c \
             -o /tmp/libmspack-xmem-reference
           set +e
@@ -36,7 +35,6 @@ jobs:
           set -e
           test "$rc" -eq 2
           grep -q '^usage:' /tmp/usage.txt
-        shell: bash
       - name: Package tool and license notice
         run: |
           mkdir -p /tmp/reference-tool
