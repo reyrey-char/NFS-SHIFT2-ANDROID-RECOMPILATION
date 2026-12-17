@@ -2,7 +2,7 @@
 
 An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (PC)**.
 
-> **Status: research scaffold + CI-verified Android ARM64 diagnostic builds; real-device Vulkan behavior is not yet verified.** The PC game executable and assets have not yet been analyzed in this project. There is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
+> **Status: Android ARM64 diagnostic APK and Vulkan clear-color presentation verified on physical Mali-G615 MC6 hardware.** This is a platform milestone only; the PC game executable and assets have not yet been analyzed, and there is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build. The PC game executable and assets have not yet been analyzed in this project. There is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
 
 ## Goal
 
@@ -41,11 +41,11 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 
 - The standalone NDK workflow uses Android NDK r27c and CMake to compile and link `libnfs2_android_probe.so` for `arm64-v8a`, then verifies the output is ELF64/AArch64.
 - The Android APK workflow packages the native library into a diagnostic APK and checks the APK's package and ARM64 native library.
-- The native probe queries the Android Vulkan loader version, creates a minimal Vulkan instance, enumerates physical devices, reports GPU vendor/device/API/driver information, and checks for a graphics queue family.
-- The Java activity displays the native Vulkan report. It does not create an Android surface or swapchain and does not render a frame.
-- Latest confirmed NDK run: [workflow run 49551281693](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/49551281693) — success; artifact: `android-arm64-ndk-probe`.
-- Confirmed APK build: [workflow run 49550704717](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/49550704717) — success; artifact: `nfs2-android-arm64-probe-apk`.
-- The APK and native library still need to be installed/run on a physical Android device. CI compilation alone does not verify the device's Vulkan driver or presentation path.
+- The native probe creates an Android `VkSurfaceKHR`, queries surface capabilities and queue presentation support, creates a logical device and swapchain, acquires an image, submits a render-pass clear, and presents one dark-blue diagnostic frame.
+- Physical-device verification: Mali-G615 MC6; Vulkan device API 1.3.247; logical device creation `VK_SUCCESS`; swapchain creation `VK_SUCCESS` at 1100 × 288 with five images; clear-color presentation `VK_SUCCESS` (`vkQueuePresentKHR` result 0). This verifies one frame on this device, not game rendering or lifecycle recreation.
+- Latest NDK build: [workflow run 50033837220](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50033837220) — success; artifact: `android-arm64-ndk-probe`.
+- Latest APK build: [workflow run 50033843677](https://github.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/actions/runs/50033843677) — success; artifact: `nfs2-android-arm64-probe-apk`.
+- Surface-size/recreation/resume handling is implemented, but still needs repeated physical-device lifecycle testing.
 
 ## CI workflow isolation
 
