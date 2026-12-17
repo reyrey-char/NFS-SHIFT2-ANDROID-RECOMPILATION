@@ -487,6 +487,79 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                 report += color_attachment_supported
                     ? "  Color-attachment swapchain usage: supported\n"
                     : "  Color-attachment swapchain usage: unsupported\n";
+
+                const bool swapchain_extension_available =
+                    has_device_extension(devices[i], VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+                report += swapchain_extension_available
+                    ? "  Swapchain device extension: available\n"
+                    : "  Swapchain device extension: unavailable\n";
+
+                const bool can_create_device =
+                    graphics_queue_index != no_queue &&
+                    present_queue_index != no_queue &&
+                    swapchain_extension_available &&
+                    has_selected_format && has_fifo &&
+                    color_attachment_supported &&
+                    caps_result == VK_SUCCESS &&
+                    capabilities.supportedCompositeAlpha != 0;
+                if (can_create_device) {
+                    const float queue_priority = 1.0f;
+                    std::vector<std::uint32_t> unique_queue_families = {
+                        graphics_queue_index
+                    };
+                    if (present_queue_index != graphics_queue_index) {
+                        unique_queue_families.push_back(present_queue_index);
+                    }
+
+                    std::vector<VkDeviceQueueCreateInfo> queue_infos;
+                    queue_infos.reserve(unique_queue_families.size());
+                    for (std::uint32_t family : unique_queue_families) {
+                        VkDeviceQueueCreateInfo queue_info{};
+                        queue_info.sType =
+                            VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+                        queue_info.queueFamilyIndex = family;
+                        queue_info.queueCount = 1;
+                        queue_info.pQueuePriorities = &queue_priority;
+                        queue_infos.push_back(queue_info);
+                    }
+
+                    const char* device_extensions[] = {
+                        VK_KHR_SWAPCHAIN_EXTENSION_NAME
+                    };
+                    VkPhysicalDeviceFeatures device_features{};
+                    VkDeviceCreateInfo device_info{};
+                    device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+                    device_info.queueCreateInfoCount =
+                        static_cast<std::uint32_t>(queue_infos.size());
+                    device_info.pQueueCreateInfos = queue_infos.data();
+                    device_info.enabledExtensionCount = 1;
+                    device_info.ppEnabledExtensionNames = device_extensions;
+                    device_info.pEnabledFeatures = &device_features;
+
+                    VkDevice logical_device = VK_NULL_HANDLE;
+                    const VkResult device_result = vkCreateDevice(
+                        devices[i], &device_info, nullptr, &logical_device);
+                    char device_line[128]{};
+                    std::snprintf(device_line, sizeof(device_line),
+                        "  Logical device creation: %d\n",
+                        static_cast<int>(device_result));
+                    report += device_line;
+                    if (device_result == VK_SUCCESS) {
+                        VkQueue graphics_queue = VK_NULL_HANDLE;
+                        VkQueue present_queue = VK_NULL_HANDLE;
+                        vkGetDeviceQueue(logical_device, graphics_queue_index,
+                                         0, &graphics_queue);
+                        vkGetDeviceQueue(logical_device, present_queue_index,
+                                         0, &present_queue);
+                        report += graphics_queue != VK_NULL_HANDLE &&
+                                  present_queue != VK_NULL_HANDLE
+                            ? "  Graphics/present queues: retrieved\n"
+                            : "  Graphics/present queues: retrieval failed\n";
+                        vkDestroyDevice(logical_device, nullptr);
+                    }
+                } else {
+                    report += "  Logical device creation: skipped (requirements not met)\n";
+                }
             }
             report += any_present_queue
                 ? "Present support: available on at least one queue family."
