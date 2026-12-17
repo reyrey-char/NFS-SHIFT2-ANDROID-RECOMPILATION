@@ -57,13 +57,15 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 
 ## GFX-1 — Android window and presentation
 
-- Obtain an `ANativeWindow` from a valid Android surface.
-- Enable `VK_KHR_surface` and `VK_KHR_android_surface`.
-- Create `VkSurfaceKHR`, query capabilities/formats/present modes, and verify a present-capable queue.
-- Create/recreate a swapchain across surface and lifecycle changes.
-- Acquire, submit, synchronize, and present a clear-color test frame.
+- [x] Obtain an `ANativeWindow` from a valid Android surface in the diagnostic APK.
+- [x] Enable `VK_KHR_surface` and `VK_KHR_android_surface` and create/destroy `VkSurfaceKHR`.
+- [x] Query graphics/present queue availability, surface capabilities, surface format count, and present-mode count.
+- [ ] Enumerate and select concrete surface formats and present modes.
+- [ ] Create a logical device and select compatible graphics/present queue families.
+- [ ] Create/recreate a swapchain across surface and lifecycle changes.
+- [ ] Acquire, submit, synchronize, and present a clear-color test frame.
 
-Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer.
+Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer. The checked items above are implementation status only; CI and physical-device validation remain separate gates.
 
 ## GFX-2 — Frame pacing and profiling
 
