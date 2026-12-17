@@ -67,7 +67,7 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 - [x] Acquire a swapchain image, submit a render-pass clear, synchronize with semaphores/fence, and present a clear-color test frame.
 - [x] Recreate the Vulkan instance/surface/device/swapchain and present a fresh diagnostic frame after surface-size changes, surface recreation, and Activity resume. This is a synchronous full rebuild rather than an in-place swapchain handoff; out-of-date results are reported and a subsequent lifecycle callback retries.
 
-Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer. Lifecycle recreation is implemented but remains unverified on physical hardware; CI and physical-device validation are separate gates.
+Physical-device result (2026-12-17): verified on Mali-G615 MC6 (device API 1.3.247). Logical-device creation, swapchain creation (1100 × 288, five images), and `vkQueuePresentKHR` all returned `VK_SUCCESS` (0); the diagnostic dark-blue frame is visible in the app. This is a platform test, not a port of the game's renderer. Lifecycle recreation is implemented but repeated resize/destroy/resume stress testing remains unverified.
 
 ## GFX-2 — Frame pacing and profiling
 
@@ -95,7 +95,7 @@ Only after the PC executable and renderer behavior have been inspected:
 
 - The project currently has an Android diagnostic shell, not a completed renderer.
 - The PC game's D3D9 behavior has not yet been inspected from its executable.
-- No physical-device Vulkan surface/presentation or lifecycle-recreation test has been completed.
+- Vulkan surface, swapchain, and one clear-color frame have been verified on physical Mali-G615 MC6 hardware; lifecycle-recreation stress testing remains outstanding.
 - No game executable or assets are stored in this repository.
 
 ## References
