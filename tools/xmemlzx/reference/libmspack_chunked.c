@@ -129,14 +129,24 @@ int main(int argc, char **argv) {
         }
         size_t lookahead = length - payload_end;
         if (lookahead > 2) lookahead = 2;
-        in.input = data + payload;
-        in.input_len = compressed + lookahead;
+        /* Give libmspack the real XMem lookahead, then a bounded zero guard.
+         * Its legacy readbits helper requests 16-bit words and signals EOF only
+         * after the guard has been consumed. */
+        size_t chunk_len = compressed + lookahead + 16;
+        unsigned char *chunk = (unsigned char *)malloc(chunk_len);
+        if (!chunk) { fprintf(stderr, "out of memory\n"); status = 1; break; }
+        memcpy(chunk, data + payload, compressed + lookahead);
+        memset(chunk + compressed + lookahead, 0, 16);
+        in.input = chunk;
+        in.input_len = chunk_len;
         in.input_pos = 0;
 
         size_t before = out.output_len;
         int rc = lzxd_decompress(decoder, (off_t)output);
+        free(chunk);
         if (rc != MSPACK_ERR_OK) {
-            fprintf(stderr, "lzxd_decompress block=%u rc=%d\n", blocks, rc);
+            fprintf(stderr, "lzxd_decompress block=%u rc=%d bits_left=%u input_end=%u\n",
+                    blocks, rc, decoder->bits_left, decoder->input_end);
             status = 1; break;
         }
         size_t produced = out.output_len - before;
