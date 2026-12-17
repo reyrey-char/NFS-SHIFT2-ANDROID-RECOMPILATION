@@ -39,9 +39,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
         TextView details = new TextView(this);
         details.setText(
-                "Native library: loaded\\n" +
-                "Target: " + nativeTarget() + "\\n\\n" +
-                nativeVulkanReport() + "\\n\\n" +
+                "Native library: loaded\n" +
+                "Target: " + nativeTarget() + "\n\n" +
+                nativeVulkanReport() + "\n\n" +
                 "Diagnostic only: no game code, assets, swapchain, or renderer is included.");
         details.setTextSize(15);
 
