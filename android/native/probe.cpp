@@ -359,8 +359,8 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
 
                 char line[384]{};
                 std::snprintf(line, sizeof(line),
-                    "Device %u graphics queue: %s; present queue: %s\\n"
-                    "  Surface capabilities: %s; formats: %s (%u); present modes: %s (%u)\\n",
+                    "Device %u graphics queue: %s; present queue: %s\n"
+                    "  Surface capabilities: %s; formats: %s (%u); present modes: %s (%u)\n",
                     i + 1,
                     graphics_queue_index == no_queue ? "not found" : "available",
                     present_queue_index == no_queue ? "not found" : "available",
@@ -374,7 +374,7 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                 for (std::size_t f = 0; f < formats.size(); ++f) {
                     char format_line[128]{};
                     std::snprintf(format_line, sizeof(format_line),
-                        "  Format %zu: VkFormat %d, color space %d\\n",
+                        "  Format %zu: VkFormat %d, color space %d\n",
                         f + 1, static_cast<int>(formats[f].format),
                         static_cast<int>(formats[f].colorSpace));
                     report += format_line;
@@ -394,16 +394,16 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                     }
                     char mode_line[96]{};
                     std::snprintf(mode_line, sizeof(mode_line),
-                        "  Present mode %zu: %s (%d)\\n",
+                        "  Present mode %zu: %s (%d)\n",
                         m + 1, mode_name, static_cast<int>(present_modes[m]));
                     report += mode_line;
                 }
                 if (caps_result == VK_SUCCESS) {
                     char extent_line[256]{};
                     std::snprintf(extent_line, sizeof(extent_line),
-                        "  Image count: min %u, max %u; current extent: %u x %u\\n"
-                        "  Image extent limits: %u x %u to %u x %u\\n"
-                        "  Supported usage flags: 0x%08x; transforms: 0x%08x\\n",
+                        "  Image count: min %u, max %u; current extent: %u x %u\n"
+                        "  Image extent limits: %u x %u to %u x %u\n"
+                        "  Supported usage flags: 0x%08x; transforms: 0x%08x\n",
                         capabilities.minImageCount,
                         capabilities.maxImageCount,
                         capabilities.currentExtent.width,
