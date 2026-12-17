@@ -13,17 +13,22 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 ## Phase 1 — legally sourced PC input and static analysis
 - [ ] Obtain the PC game through a lawful source and keep installer/game files outside Git.
 - [ ] Record exact edition, patch level, language/region, file sizes, SHA-256 hashes, and tool versions.
-- [ ] Identify the main executable and all PE modules; verify machine type (expected x86/PE32, but inspect the actual build).
+- [x] Identify and statically inspect the supplied `SHIFT2U.exe`; verify PE32/x86 architecture and record its SHA-256 and metadata-only PE report. The exact edition/patch and complete installation module set remain unknown.
+- [ ] Inventory every PE module in the complete game installation; the supplied DLL ZIP contains only eight localized GDFBinary DLLs and `activation.x86.dll`.
 - [x] Add a metadata-only PE32/PE32+ header and normal-import inventory tool with synthetic unit tests.
 - [x] Extend the metadata-only PE inspector to inventory normal and delay-load imports, with synthetic tests.
 - [x] Inventory PE exports, base-relocation metadata, and TLS callback RVAs with synthetic tests.
-- [ ] Inventory actual runtime dependencies and dynamically loaded DLL targets using the exact PC build.
+- [x] Record the supplied executable's normal imports, exports, delay-import absence, relocation/TLS metadata, dynamic-loader API imports, and embedded DLL-name candidates.
+- [ ] Resolve actual dynamically loaded module targets and the complete runtime dependency graph from the full installation or runtime tracing.
 - [x] Add static PE import hints for APIs commonly used to load or resolve DLLs dynamically.
+- [x] Record PE section permission flags and embedded ASCII/UTF-16LE DLL-name candidates, explicitly treating strings as unverified load candidates.
 - [x] Add a conservative signature-only BFF inventory tool based on the public Shift-family QuickBMS script; do not infer platform or endianness from the signature alone.
-- [x] Record metadata-only reconnaissance for three user-supplied BFF samples (AUDIOMOVIES, AC_Cobra_427, Alpental).
-- [x] Parse and bounds-check version-3 BFF index/name metadata against AC_Cobra_427 and Alpental; retain metadata-only JSON output.
+- [x] Record metadata-only reconnaissance for seven supplied BFF archives (AUDIOMOVIES, AC_Cobra_427, Alpental, MenuSetup, MenuTextures, Menu_Background, Shaders).
+- [x] Parse and bounds-check version-3 BFF index/name metadata against all seven supplied archives; retain metadata-only JSON output.
 - [x] Extract and inspect TYPE=2 payloads from AC Cobra and Alpental, including 33-block Alpental SGB and 42-block Cobra 427 FSB entries; verify exact declared output totals and five trailing zero bytes directly from both extracted payloads (decompression and byte-for-byte reference comparison now pass for these two entries).
-- [ ] Validate the parser against the AUDIOMOVIES sample and additional BFF variants; do not commit copyrighted contents.
+- [x] Validate the v3 metadata parser against seven user-supplied PC archives; all indexes/names/bounds pass and no payload ranges overlap.
+- [x] Validate stored XMem framing and complemented BFF CRC metadata across all 4,120 XMem entries in those seven archives: 6,391 blocks, exact declared output totals, one five-zero-byte extended suffix per entry, and zero stored-CRC mismatches. This is not a decompression result.
+- [ ] Extend byte-for-byte decoder validation beyond the two independently verified Cobra/Alpental entries; do not claim archive-wide decompression compatibility.
 - [x] Research a stateful LZX block-decoder reference and identify libmspack as an algorithm candidate; document that its internal `lzxd_*` API is outside the public `mspack.h` interface and needs a compliant integration route.
 - [x] Add and test a metadata-preserving XMem block-header stripping utility to prepare candidate LZX decoder input (does not decompress or verify CRC).
 - [x] Add and test a synthetic CAB adapter that maps candidate XMem blocks to CAB LZX CFDATA records for a public-API decoder experiment (compatibility remains unverified).
@@ -40,7 +45,6 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Re-audit the attached Alpental/Cobra raw samples locally: 33/42 blocks, exact declared output totals, and five zero trailer bytes after the final extended payload; keep proprietary samples outside Git.
 - [x] Establish the provenance and checksum scope of CRC32 `cbcbbd42` and `6529a98d`: each BFF index value is the one's complement of IEEE CRC32 over its complete stored compressed XMem entry, not the decoded output.
 - [x] Decode Alpental SGB and Cobra 427 FSB with go-lzx and an independent OpenAssetTools LZX reference; compare the complete output byte arrays and verify identical SHA-256 values for both samples.
-- [ ] Extend byte-for-byte decoder validation to additional BFF entries and XMem/LZX block variants before claiming archive-wide compatibility.
 - [ ] Select and validate an Android-compatible decoder/API integration route; do not assume the Go diagnostic tool itself is the Android runtime solution.
 - [ ] Identify game configuration, save-data, and user-data paths.
 

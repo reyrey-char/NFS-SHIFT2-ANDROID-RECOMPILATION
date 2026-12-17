@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import struct
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,27 @@ class Reader:
         return self.data[offset:end].decode("ascii", errors="replace")
 
 
+
+def find_embedded_dll_candidates(data: bytes) -> list[dict[str, Any]]:
+    """Find embedded DLL-name strings; candidates are not proof of runtime loading."""
+    patterns = (
+        ("ascii", re.compile(rb"(?i)(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{1,120}\.dll(?![A-Za-z0-9_.-])")),
+        ("utf-16le", re.compile(rb"(?i)(?:[A-Za-z0-9_.-]\x00){1,120}\.\x00d\x00l\x00l\x00")),
+    )
+    candidates: dict[tuple[str, str], dict[str, Any]] = {}
+    for encoding, pattern in patterns:
+        codec = "ascii" if encoding == "ascii" else "utf-16le"
+        for match in pattern.finditer(data):
+            if encoding == "utf-16le" and match.start() > 0 and data[match.start() - 1] != 0:
+                continue
+            try:
+                name = match.group().decode(codec)
+            except UnicodeDecodeError:
+                continue
+            key = (name.casefold(), encoding)
+            candidates.setdefault(key, {"name": name, "offset": match.start(), "encoding": encoding})
+    return sorted(candidates.values(), key=lambda item: (item["offset"], item["name"].casefold(), item["encoding"]))
+
 def parse_pe(data: bytes) -> dict[str, Any]:
     r = Reader(data)
     if len(data) < 0x40 or data[:2] != b"MZ":
@@ -84,12 +106,20 @@ def parse_pe(data: bytes) -> dict[str, Any]:
     for index in range(section_count):
         off = section_offset + index * 40
         name, virtual_size, virtual_address, raw_size, raw_ptr = r.unpack("<8sIIII", off)
+        section_flags = r.unpack("<I", off + 36)[0]
         sections.append({
             "name": name.split(b"\0", 1)[0].decode("ascii", errors="replace"),
             "virtual_address": virtual_address,
             "virtual_size": virtual_size,
             "raw_size": raw_size,
             "raw_offset": raw_ptr,
+            "characteristics": f"0x{section_flags:08X}",
+            "contains_code": bool(section_flags & 0x00000020),
+            "contains_initialized_data": bool(section_flags & 0x00000040),
+            "contains_uninitialized_data": bool(section_flags & 0x00000080),
+            "executable": bool(section_flags & 0x20000000),
+            "readable": bool(section_flags & 0x40000000),
+            "writable": bool(section_flags & 0x80000000),
         })
 
     def rva_to_offset(rva: int) -> int:
@@ -299,6 +329,11 @@ def parse_pe(data: bytes) -> dict[str, Any]:
                     "meaning": "may_resolve_or_load_modules_at_runtime",
                 })
 
+    imported_dll_names = {entry["dll"].casefold() for entry in imports + delay_imports}
+    embedded_dll_candidates = find_embedded_dll_candidates(data)
+    for candidate in embedded_dll_candidates:
+        candidate["statically_imported"] = candidate["name"].casefold() in imported_dll_names
+
     return {
         "format": OPTIONAL_MAGIC[magic],
         "machine": f"0x{machine:04X}",
@@ -308,6 +343,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
         "image_base": image_base,
         "entry_point_rva": entry_rva,
         "sections": sections,
+        "embedded_dll_candidates": embedded_dll_candidates,
         "imports": imports,
         "delay_imports": delay_imports,
         "exports": exports,

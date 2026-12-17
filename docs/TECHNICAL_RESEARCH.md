@@ -1,6 +1,6 @@
 # Technical research: NFS Shift 2 PC → Android ARM64
 
-**Status:** initial feasibility research. No PC game executable has been analyzed in this project yet.
+**Status:** first-pass static analysis has inspected the supplied `SHIFT2U.exe` and seven PC BFF archives. CPU translation, full dependency tracing, Windows compatibility, renderer integration, and playable Android execution remain unproven.
 
 ## 1. Primary target and verified research leads
 
@@ -16,6 +16,16 @@ Public technical documentation reports:
 Source: [PCGamingWiki — Shift 2 Unleashed](https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed).
 
 Treat these as initial leads, not immutable facts: verify the exact executable, patch level, loaded modules, and imports from the user's legally obtained PC copy before designing around them.
+
+## 1.1 First-pass inspection of supplied PC files (2026-12-17)
+
+The supplied `SHIFT2U.exe` is 26,385,168 bytes, SHA-256 `64ac584c0e19e9d6460e72d6d4d29b1747955ea972954429a8a473a7111d2724`, and is confirmed PE32 / Intel x86 (machine `0x014C`). It has nine sections, image base `0x00400000`, entry-point RVA `0x00FF7049`, no delay-import directory, no base-relocation directory (the COFF header marks relocations stripped), and a TLS directory with an empty callback table. The executable has 26 normal import descriptors (29 symbol/ordinal entries), including `PhysXLoader.dll!NxCreatePhysicsSDK`, `binkw32.dll!_BinkSetFrameRate@8`, `DINPUT8!DirectInput8Create`, and `XINPUT1_3.dll` ordinal 5. The D3D9 normal import is only `D3DPERF_EndEvent`; do not infer the full renderer API surface from the import table.
+
+The image imports `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`, and `VirtualProtect`. Embedded module-name strings include `dbxLive32.dll`, `avrt.dll`, `dsound.dll`, `wmvcore.dll`, `wnaspi32.dll`, `nvapi.dll`, and `mscoree.dll`; these are candidates for further code/reference tracing, not proof that the modules are loaded. FMOD Ex 4.32.04 source-path strings and FMOD error text are present, consistent with FMOD code being linked into the executable, but exact runtime usage still needs tracing. The PE also has a nonstandard executable section layout, including a 4 MiB writable/executable uninitialized section; investigate before selecting a static recompilation approach.
+
+The supplied `NFSSHIFT2U_DLL.zip` contains eight localized `GDFBinary.*.dll` files and `activation.x86.dll`, all PE32/x86. This is not the complete game runtime DLL set. The exact edition, patch level, and full installation directory remain unrecorded. See [the metadata-only inventory](game-build-notes/shift2u-static-inventory.md).
+
+Seven supplied BFF archives have passed v3 metadata checks and a local XMem framing/CRC harness: 4,120 XMem entries, 6,391 blocks, 128,780,457 declared output bytes, no payload overlaps, no stored-CRC mismatches, and one five-byte zero suffix on each extended block. This verifies archive metadata and framing only. Independent byte-for-byte decompression remains established for the Cobra 427 FSB and Alpental SGB samples only.
 
 ## 2. Why PC is a better starting point than Xbox 360
 
@@ -100,19 +110,19 @@ This is a proposed architecture, not implemented software. The Android NDK/Vulka
 
 ## 7. Known unknowns
 
-- Exact PC edition, patch level, PE machine type, entry point, imports, and dynamically loaded modules.
+- Exact PC edition/patch level, complete PE module inventory, and actual dynamically loaded modules.
 - Whether the executable uses packers, anti-tamper, activation modules, or runtime code generation.
 - x87/SSE instruction usage and CPU translation feasibility.
 - Windows API surface and assumptions about process memory, threads, files, registry, and timing.
 - PhysX ABI/version and feasibility of replacing the physics layer.
 - FMOD/Bink interfaces, codec requirements, and licensing constraints.
 - D3D9 feature usage, shader bytecode, render-target formats, and renderer integration boundary.
-- BFF archive variants and the relationship between asset data and runtime systems.
+- BFF variants outside the seven supplied v3 archives and the relationship between asset data and runtime systems.
 - Actual memory and performance requirements on target Android devices.
 
 ## 8. Decision
 
-Proceed with PC executable and asset reconnaissance first. Keep the CPU translation strategy and D3D9 graphics strategy open until the actual game build has been inspected. Preserve the existing Android ARM64 NDK and Vulkan diagnostic work. Do not claim a playable build or performance improvement before device testing.
+Continue PC executable and asset reconnaissance with the complete installation inventory and dynamic dependency tracing. Keep the CPU translation strategy and D3D9 graphics strategy open until control-flow-aware executable analysis and the renderer call surface are understood. Preserve the existing Android ARM64 NDK and Vulkan diagnostic work. Do not claim a playable build or performance improvement before device testing.
 
 ## Sources checked
 

@@ -2,7 +2,7 @@
 
 An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (PC)**.
 
-> **Status: Android ARM64 diagnostic APK and Vulkan clear-color presentation verified on physical Mali-G615 MC6 hardware.** This is a platform milestone only; the PC game executable and assets have not yet been analyzed, and there is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
+> **Status: first-pass static inspection of the supplied PC executable and seven BFF archives is complete; Android ARM64 diagnostic APK and Vulkan clear-color presentation are also verified on physical Mali-G615 MC6 hardware.** These are research/platform milestones only. There is still no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
 
 ## Goal
 
@@ -10,9 +10,9 @@ Use the **PC release as the primary game-code and asset reference**, then invest
 
 ## Current PC-version facts
 
-Public technical documentation identifies the Windows executable as **32-bit x86**, the graphics API as **Direct3D 9.0c**, and middleware including **PhysX**, **FMOD 4.32**, and **Bink Video**. These are initial research leads and must be verified against the exact legally obtained PC build before implementation. See [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed).
+The supplied `SHIFT2U.exe` has now been confirmed as **PE32 / Intel x86** (SHA-256 `64ac584c0e19e9d6460e72d6d4d29b1747955ea972954429a8a473a7111d2724`). Its static imports include PhysXLoader, Bink, XInput, DirectInput, and D3DX9; the D3D9 import table exposes only `D3DPERF_EndEvent`, so the renderer call surface may require dynamic-resolution analysis. FMOD Ex 4.32.04 source-path strings are present. This is a first-pass inventory, not a complete runtime dependency graph: the exact edition/patch and full installation directory have not been established. Public reference: [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed).
 
-The PC asset ecosystem is also a practical advantage for offline inspection: game archives use BFF containers. A public QuickBMS script supports Shift 1 and Shift 2 BFF archives and identifies the `PAK ` signature with automatic endianness handling; platform-specific byte order still needs verification against the exact PC build. This does not mean the PC executable or engine is easy to port.
+The PC asset ecosystem is also a practical advantage for offline inspection: seven supplied archives have been confirmed as the observed little-endian v3 BFF variant (` KAP`, format flag 0). Metadata and raw XMem framing checks cover 4,120 entries and 6,391 blocks; this does not mean those assets have all been decompressed. Other archive variants may still exist.
 
 ## Planned work
 
@@ -32,7 +32,9 @@ The PC asset ecosystem is also a practical advantage for offline inspection: gam
 - Gradle root files — reproducible Android application build configuration.
 - `docs/` — research notes, file-format findings, compatibility matrix, and design.
 - `scripts/inspect_pe.py` — local metadata-only PE executable/import inventory tool.
-- `scripts/inspect_bff.py` — local BFF signature inventory; does not parse or extract archive contents.
+- `scripts/inspect_bff.py` — conservative BFF signature inventory.
+- `scripts/inspect_bff_v3.py` — bounds-checked metadata parser for the observed v3 archive variant.
+- `scripts/extract_bff_entry.py` — extracts one raw XMem payload for offline validation; does not decompress.
 - `tools/xmemlzx/` — offline chunk-aware XMem/LZX validator (MIT decoder dependency; no game assets included).
 - `src/` — future original project code and compatibility components.
 - `tests/` — synthetic PE parser tests and future tests for project-owned code.
@@ -58,7 +60,7 @@ Use game data from a copy you are legally entitled to use, subject to local law.
 
 ## Current limitations
 
-The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. The XMem validator has also been run locally against the proprietary Alpental and Cobra samples. Both decoded outputs compare byte-for-byte equal to an independently built OpenAssetTools LZX reference; the original samples and decoded assets remain outside Git and CI. None of these workflows analyzes or recompiles the PC game. The exact PC build, PE imports, middleware dependencies, CPU translation strategy, and renderer path remain unknown until the game files are inspected locally.
+The scaffold workflow validates repository documents. The Android NDK workflow validates a minimal ARM64 shared-library compile/link path, and the APK workflow packages the diagnostic shell. The XMem validator has been run locally against the proprietary Alpental and Cobra samples; both decoded outputs compare byte-for-byte equal to an independent OpenAssetTools LZX reference. A separate metadata/framing harness has validated seven supplied BFF archives: 4,120 XMem entries and 6,391 blocks, with all declared output totals and complemented stored-entry CRCs matching BFF metadata. This does not mean all entries have been decompressed. The supplied `SHIFT2U.exe` has also received a metadata-only PE pass; the supplied DLL ZIP contains only localized GDFBinary resources and `activation.x86.dll`, not the complete runtime dependency set. None of these workflows translates or recompiles the PC game. The exact edition/patch, complete dynamic module graph, x86 CPU requirements, Windows compatibility strategy, and renderer path remain unresolved.
 
 ## Research documents
 

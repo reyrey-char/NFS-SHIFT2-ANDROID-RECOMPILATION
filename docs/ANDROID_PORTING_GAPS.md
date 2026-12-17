@@ -24,7 +24,9 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 ## Work required before claiming an Android PC-game port
 
 ### A. Executable and CPU strategy
-- [ ] Inspect PE32 executable headers, machine type, entry point, sections, imports, relocations, and loaded DLLs.
+- [x] Inspect the supplied `SHIFT2U.exe` PE32 headers, x86 machine type, entry point, sections/permissions, normal imports, exports, relocation metadata, and TLS callbacks; see [static inventory](game-build-notes/shift2u-static-inventory.md).
+- [ ] Inventory the complete installation's PE modules and resolve actual dynamically loaded DLLs; the supplied DLL bundle is incomplete.
+- [ ] Analyze control flow, x87/SSE use, executable/writable sections, exception behavior, and indirect branches.
 - [ ] Evaluate x86-to-ARM64 translation/recompilation on a representative code sample.
 - [ ] Audit x87/SSE, exception, callback, indirect-branch, and multithreading requirements.
 - [ ] Define Windows API compatibility or subsystem replacement strategy.
@@ -49,8 +51,9 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [ ] Stress-test surface resize, destroy/recreate, and Activity pause/resume cycles on physical Android hardware.
 
 ### D. Assets, audio, and input
-- [ ] Inventory PC BFF archives and confirm the exact format variants.
-- [ ] Build reproducible metadata-only asset inventory tools.
+- [x] Validate seven supplied PC BFF archives as the observed v3 little-endian metadata variant; check 4,120 XMem entries, 6,391 blocks, declared sizes, and stored CRCs.
+- [x] Build reproducible metadata-only BFF inventory and raw-entry extraction tools.
+- [ ] Inventory the complete installation and check for additional archive variants.
 - [ ] Select Android audio output and adapt/replace FMOD-dependent systems.
 - [ ] Map controller input through Android gamepad APIs.
 - [ ] Design optional touch controls and UI scaling.
@@ -75,4 +78,4 @@ Before a full Android game build is claimed:
 
 ## Current conclusion
 
-The PC version is now the primary source target. It avoids Xbox 360-specific PowerPC/XEX and Xenos work, but it introduces a 32-bit x86-to-ARM64 execution problem and Windows/Direct3D 9 compatibility work. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.
+The PC version is now the primary source target. A first-pass static inspection confirms the supplied main executable is PE32/x86 and identifies a partial static import list; the complete dynamic dependency graph and exact game build remain unknown. Seven supplied BFF archives pass metadata and XMem framing/CRC checks, but only two entries have independent byte-for-byte decompression proof. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.

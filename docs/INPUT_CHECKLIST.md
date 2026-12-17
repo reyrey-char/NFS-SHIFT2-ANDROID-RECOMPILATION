@@ -13,12 +13,13 @@ This project uses the **PC release** as its primary source target. Game files mu
 ## Local inventory to record (metadata only)
 
 - [ ] File names, sizes, and SHA-256 hashes.
-- [ ] Main executable name (public references identify `SHIFT2U.exe`; verify locally).
-- [ ] PE machine type, PE32/PE32+ format, entry point, image base, sections, and subsystem.
-- [ ] Imported and delay-loaded DLLs/functions.
-- [ ] Dynamically loaded modules, if discoverable through static analysis.
-- [ ] Runtime dependencies and middleware versions (PhysX, FMOD, Bink, etc.).
-- [ ] BFF archive names, sizes, magic values, and format variants.
+- [x] Main executable identified and locally inspected: `SHIFT2U.exe` (PE32/x86; SHA-256 recorded in `docs/game-build-notes/shift2u-static-inventory.md`).
+- [x] Record PE machine type, entry point, image base, section table/permissions, and subsystem for the supplied executable.
+- [x] Record normal imports, delay-import absence, exports, relocation metadata, and TLS callback metadata for the supplied executable.
+- [x] Record embedded DLL-name strings as static candidates; this does not prove runtime loading.
+- [ ] Inventory every PE module in the full installation and resolve actual dynamic module loads.
+- [ ] Confirm exact edition/store, patch level, language/region, and complete runtime dependency/middleware versions.
+- [x] Validate metadata and stored XMem framing for seven BFF archives (4,120 XMem entries; see static inventory report).
 - [ ] Configuration and save-data paths.
 - [ ] Tool names/versions and reproducible analysis steps.
 
