@@ -57,10 +57,10 @@ func TestParseXMemShortAndExtendedBlocks(t *testing.T) {
 	if len(blocks) != 2 {
 		t.Fatalf("got %d blocks, want 2", len(blocks))
 	}
-	if blocks[0].OutputSize != 0x8000 || blocks[0].Extended || !bytes.Equal(blocks[0].Payload, []byte{0xaa, 0xbb}) || !bytes.Equal(blocks[0].Lookahead, []byte{0xff, 0x00}) {
+	if blocks[0].OutputSize != 0x8000 || blocks[0].Extended || !bytes.Equal(blocks[0].Payload, []byte{0xaa, 0xbb}) {
 		t.Fatalf("short block parsed incorrectly: %+v", blocks[0])
 	}
-	if blocks[1].OutputSize != 3 || !blocks[1].Extended || !bytes.Equal(blocks[1].Payload, []byte{0xcc, 0xdd}) || !bytes.Equal(blocks[1].Trailer, []byte{0x4c, 0x71, 0xc8, 0x84, 0x1d}) || !bytes.Equal(blocks[1].Lookahead, []byte{0x4c, 0x71}) {
+	if blocks[1].OutputSize != 3 || !blocks[1].Extended || !bytes.Equal(blocks[1].Payload, []byte{0xcc, 0xdd}) || !bytes.Equal(blocks[1].Trailer, []byte{0x4c, 0x71, 0xc8, 0x84, 0x1d}) {
 		t.Fatalf("extended block parsed incorrectly: %+v", blocks[1])
 	}
 }
@@ -111,8 +111,7 @@ func TestDecodeAcrossXMemChunkBoundary(t *testing.T) {
 
 	var output bytes.Buffer
 	for i, block := range blocks {
-		chunkInput := append(append([]byte(nil), block.Payload...), block.Lookahead...)
-		if _, err = decoder.DecodeTo(chunkInput, block.OutputSize, &output); err != nil {
+		if _, err = decoder.DecodeTo(block.Payload, block.OutputSize, &output); err != nil {
 			t.Fatalf("DecodeTo(block %d) error = %v", i, err)
 		}
 	}

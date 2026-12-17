@@ -81,7 +81,18 @@ The module API is designed for a single LZX stream supplied as independent conta
 
 This is a promising match for the observed OpenAssetTools lifecycle. It is not yet considered compatible with the game's XMem streams until both independently sourced sample CRCs match.
 
-The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each payload with one persistent `ChunkDecoder`. It also supplies the two bytes immediately following each compressed payload as lookahead. This mirrors the reference C implementation's 16-bit refill behavior, which can read up to two bytes beyond `srcSize` from the contiguous XMem input (the extended suffix or next block header). go-lzx otherwise supplies virtual zero padding, which is not byte-for-byte equivalent when adjacent input bytes are nonzero. The dependency is pinned in `go.mod` and `go.sum`; no third-party source is vendored.
+The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each compressed payload with one persistent `ChunkDecoder`. It passes only the compressed payload; the dependency is pinned in `go.mod` and `go.sum`, and no third-party decoder source is vendored.
+
+#### XMem input padding correction
+
+A source-level check of QuickBMS `unxmemlzx()` found that its per-compressed-block Windows XMem path does **not** pass adjacent container bytes through to the decoder. It copies the 16 bytes after the compressed payload to a temporary buffer, zeroes those 16 bytes, calls `XMemDecompress` with `CompressedBlockSize + 16`, and restores the original bytes afterward. The source comment identifies this workaround as required for compatibility. A public XMem usage explanation independently describes the same 16-byte zero-padding requirement.
+
+Consequently, appending bytes from an extended suffix or next XMem header was incorrect and has been removed. The validator now passes only `block.Payload`; go-lzx supplies two virtual zero bytes for its final 16-bit bitstream refill. The 16-byte XMem API padding requirement and go-lzx's two-byte bit-reader refill padding are related but distinct API layers.
+
+References:
+- [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
+- [XMem 16-byte padding explanation](https://reshax.com/topic/9249-need-to-learn-how-xmemdecompress-works/)
+- [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
 
 ### 6. Synthetic coverage
 

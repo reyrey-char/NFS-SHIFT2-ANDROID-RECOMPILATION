@@ -16,7 +16,6 @@ import (
 type xmemBlock struct {
 	Payload    []byte
 	Trailer    []byte
-	Lookahead  []byte
 	OutputSize int
 	Extended   bool
 }
@@ -62,14 +61,9 @@ func parseXMemBlocks(data []byte) ([]xmemBlock, error) {
 			return nil, fmt.Errorf("truncated %d-byte extended suffix at offset %d", suffixSize, offset)
 		}
 
-		lookaheadEnd := suffixStart + 2
-		if lookaheadEnd > len(data) {
-			lookaheadEnd = len(data)
-		}
 		blocks = append(blocks, xmemBlock{
 			Payload:    data[payloadStart:suffixStart],
 			Trailer:    data[suffixStart : suffixStart+suffixSize],
-			Lookahead:  data[suffixStart:lookaheadEnd],
 			OutputSize: outputSize,
 			Extended:   suffixSize != 0,
 		})
@@ -170,13 +164,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	var actualTotal uint64
 	for i, block := range blocks {
-		// The reference C decoder may read one final 16-bit word beyond srcSize.
-		// Supply the actual adjacent XMem bytes (suffix or next block header)
-		// instead of go-lzx's virtual zero padding for that lookahead.
-		chunkInput := make([]byte, 0, len(block.Payload)+len(block.Lookahead))
-		chunkInput = append(chunkInput, block.Payload...)
-		chunkInput = append(chunkInput, block.Lookahead...)
-		written, decodeErr := decoder.DecodeTo(chunkInput, block.OutputSize, writer)
+		// XMem's reference call site zero-pads after each compressed payload;
+		// it does not expose adjacent suffix/header bytes to the decoder.
+		// ChunkDecoder supplies two virtual zero bytes for its final 16-bit refill.
+		written, decodeErr := decoder.DecodeTo(block.Payload, block.OutputSize, writer)
 		actualTotal += uint64(written)
 		if decodeErr != nil {
 			fmt.Fprintf(stderr, "decode XMem block %d/%d (out=%d): %v\n", i+1, len(blocks), block.OutputSize, decodeErr)
@@ -202,9 +193,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	for i, block := range blocks {
 		if len(block.Trailer) > 0 {
 			fmt.Fprintf(stdout, "block_%d_trailer_hex=%x\n", i+1, block.Trailer)
-		}
-		if len(block.Lookahead) > 0 {
-			fmt.Fprintf(stdout, "block_%d_lookahead_hex=%x\n", i+1, block.Lookahead)
 		}
 	}
 	fmt.Fprintf(stdout, "declared_output_size=%d\n", declaredTotal)

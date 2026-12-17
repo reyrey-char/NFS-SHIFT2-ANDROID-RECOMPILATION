@@ -11,9 +11,11 @@ The parser handles:
 
 The decoder keeps one LZX context for the entry and supplies each XMem payload
 as a separate chunk. This resets the bit reader at every XMem boundary while
-retaining LZX history and block state. It also supplies the two actual bytes
-immediately following each compressed payload as bit-reader lookahead, matching
-the adjacent-memory overread permitted by the OpenAssetTools reference decoder.
+retaining LZX history and block state. The decoder receives only the compressed
+payload; go-lzx supplies two virtual zero bytes for the final 16-bit bitstream
+refill. This matches the padding behavior documented by the QuickBMS XMem
+reference path, which temporarily zeroes 16 bytes after each payload before
+calling XMemDecompress rather than exposing the next header or suffix.
 
 Build and test:
 
