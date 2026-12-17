@@ -619,6 +619,12 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                             swapchain_info.imageArrayLayers = 1;
                             swapchain_info.imageUsage =
                                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+                            swapchain_info.preTransform =
+                                capabilities.currentTransform;
+                            swapchain_info.compositeAlpha = composite_alpha;
+                            swapchain_info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+                            swapchain_info.clipped = VK_TRUE;
+                            swapchain_info.oldSwapchain = VK_NULL_HANDLE;
                             std::uint32_t family_indices[] = {
                                 graphics_queue_index, present_queue_index
                             };
