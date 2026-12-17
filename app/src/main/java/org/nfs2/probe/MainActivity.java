@@ -22,8 +22,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private TextView surfaceDetails;
     private SurfaceView surfaceView;
-    private int lastProbedWidth = -1;
-    private int lastProbedHeight = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,12 +74,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             surfaceDetails.setText("Android surface: waiting for a valid non-zero size.");
             return;
         }
-        if (width == lastProbedWidth && height == lastProbedHeight) {
-            return;
-        }
-
-        lastProbedWidth = width;
-        lastProbedHeight = height;
         surfaceDetails.setText(
                 "Android surface: " + width + " x " + height +
                 "\nRecreating Vulkan surface/swapchain and presenting a diagnostic frame...");
@@ -90,8 +82,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        lastProbedWidth = -1;
-        lastProbedHeight = -1;
         surfaceDetails.setText("Android surface: created; waiting for its initial size.");
     }
 
@@ -110,9 +100,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onPause() {
         // The native probe is synchronous and releases its Vulkan objects before returning.
-        // Force a fresh probe after resume even if Android keeps the Surface alive.
-        lastProbedWidth = -1;
-        lastProbedHeight = -1;
+        // The native probe releases every Vulkan object before returning.
         super.onPause();
     }
 
