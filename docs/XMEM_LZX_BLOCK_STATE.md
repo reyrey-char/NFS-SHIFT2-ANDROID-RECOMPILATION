@@ -110,12 +110,20 @@ following bytes (the next short header or the extended suffix). Raw
 uncompressed-block copies have a separate payload-length check.
 
 The validator now supplies up to two real bytes following each payload to
-model this OpenAssetTools behavior. At the end of the whole input, go-lzx
-supplies virtual zero bytes, matching the zero guard available to QuickBMS'
-raw whole-stream API call. This is a **source-derived compatibility hypothesis**,
-not a proven match for Microsoft's native XMem implementation. It must be
-validated against both real samples and, ideally, output from the actual
-Windows/native API before decoder compatibility is approved.
+model this OpenAssetTools behavior. However, go-lzx unconditionally appends
+two additional virtual zero bytes after **every** supplied chunk, not only
+after the whole XMem stream. OpenAssetTools' custom C decoder allows at most
+two bytes of overread before rejecting further input, so the Go decoder may
+be more permissive if it consumes those extra virtual bytes. This difference
+is not currently configurable through the pinned ChunkDecoder API.
+
+This is a **source-derived compatibility hypothesis**, not a proven match for
+Microsoft's native XMem implementation. It must be validated against both real
+samples and, ideally, output from the actual Windows/native API before decoder
+compatibility is approved. If the Go decoder consumes the extra virtual bytes
+on real samples, the next step is a small maintained fork/adapter that can
+disable per-chunk virtual padding while preserving the actual two-byte
+lookahead and final whole-stream guard.
 
 References:
 - [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)

@@ -23,9 +23,12 @@ QuickBMS' Windows path has two distinct cases: the special
 individually framed sub-block, while the raw XMem path used by Shift BFF entries
 passes the entire stream to `XMemDecompress` and appends 16 zero bytes only at
 the end of the whole stream. The per-sub-block zeroing rule must not be applied
-to raw BFF XMem entries. go-lzx's own reader adds two virtual zero bytes at the
-end of the supplied chunk; for the final XMem block, the actual suffix bytes
-are used when present.
+to raw BFF XMem entries. go-lzx's own reader also appends two virtual zero bytes after every supplied
+chunk, including after the two actual lookahead bytes. This is a remaining
+semantic difference: OpenAssetTools permits up to two bytes beyond the declared
+payload, then rejects further overread. The extra Go padding may be more
+permissive if a stream requires additional input; real-sample validation is
+needed to establish whether those bytes are ever consumed.
 
 Build and test:
 

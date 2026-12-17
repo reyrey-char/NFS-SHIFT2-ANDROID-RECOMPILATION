@@ -173,8 +173,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		// OpenAssetTools' XMem wrapper passes the payload pointer and srcSize to
 		// its LZX decoder. Its 16-bit refill can read up to two contiguous bytes
 		// beyond srcSize, so provide the real suffix/next-header bytes here.
-		// The final stream boundary is zero-padded by go-lzx (and by QuickBMS'
-		// raw XMem API path, which pads the whole stream rather than each block).
+		// go-lzx additionally appends two virtual zero bytes after this input.
+		// That is more permissive than OpenAssetTools if it needs >2 bytes
+		// beyond srcSize; keep this as an unverified decoder limitation.
 		chunkInput := make([]byte, 0, len(block.Payload)+len(block.Lookahead))
 		chunkInput = append(chunkInput, block.Payload...)
 		chunkInput = append(chunkInput, block.Lookahead...)
