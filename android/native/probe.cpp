@@ -5,7 +5,9 @@
 #include <vector>
 
 #include <jni.h>
+#define VK_USE_PLATFORM_ANDROID_KHR
 #include <vulkan/vulkan.h>
+#include <android/native_window_jni.h>
 
 #if !defined(__ANDROID__)
 #error "This probe must be compiled with the Android NDK."
@@ -212,5 +214,122 @@ Java_org_nfs2_probe_MainActivity_nativeTarget(JNIEnv* env, jclass) {
 extern "C" JNIEXPORT jstring JNICALL
 Java_org_nfs2_probe_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
     const std::string report = vulkan_report();
+    return env->NewStringUTF(report.c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
+        JNIEnv* env, jclass, jobject java_surface) {
+    if (java_surface == nullptr) {
+        return env->NewStringUTF("Android Surface is null.");
+    }
+
+    ANativeWindow* window = ANativeWindow_fromSurface(env, java_surface);
+    if (window == nullptr) {
+        return env->NewStringUTF("ANativeWindow_fromSurface failed.");
+    }
+
+    const char* extensions[] = {
+        VK_KHR_SURFACE_EXTENSION_NAME,
+        VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
+    };
+    VkApplicationInfo app_info{};
+    app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app_info.pApplicationName = "NFS Shift 2 Surface Probe";
+    app_info.apiVersion = VK_API_VERSION_1_0;
+
+    VkInstanceCreateInfo instance_info{};
+    instance_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    instance_info.pApplicationInfo = &app_info;
+    instance_info.enabledExtensionCount = 2;
+    instance_info.ppEnabledExtensionNames = extensions;
+
+    VkInstance instance = VK_NULL_HANDLE;
+    VkResult result = vkCreateInstance(&instance_info, nullptr, &instance);
+    if (result != VK_SUCCESS) {
+        ANativeWindow_release(window);
+        char error[96]{};
+        std::snprintf(error, sizeof(error), "vkCreateInstance failed: %d",
+                      static_cast<int>(result));
+        return env->NewStringUTF(error);
+    }
+
+    auto create_android_surface =
+        reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
+            vkGetInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
+    if (create_android_surface == nullptr) {
+        vkDestroyInstance(instance, nullptr);
+        ANativeWindow_release(window);
+        return env->NewStringUTF("vkCreateAndroidSurfaceKHR entry point unavailable.");
+    }
+
+    VkAndroidSurfaceCreateInfoKHR surface_info{};
+    surface_info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+    surface_info.window = window;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    result = create_android_surface(instance, &surface_info, nullptr, &surface);
+    if (result != VK_SUCCESS) {
+        vkDestroyInstance(instance, nullptr);
+        ANativeWindow_release(window);
+        char error[96]{};
+        std::snprintf(error, sizeof(error), "vkCreateAndroidSurfaceKHR failed: %d",
+                      static_cast<int>(result));
+        return env->NewStringUTF(error);
+    }
+
+    std::string report = "VkSurfaceKHR: created successfully\n";
+    std::uint32_t device_count = 0;
+    result = vkEnumeratePhysicalDevices(instance, &device_count, nullptr);
+    if (result != VK_SUCCESS || device_count == 0) {
+        report += "No Vulkan physical devices available for present query.";
+    } else {
+        std::vector<VkPhysicalDevice> devices(device_count);
+        result = vkEnumeratePhysicalDevices(instance, &device_count, devices.data());
+        if (result != VK_SUCCESS) {
+            report += "Physical-device enumeration failed.";
+        } else {
+            bool any_present_queue = false;
+            for (std::uint32_t i = 0; i < device_count; ++i) {
+                std::uint32_t queue_count = 0;
+                vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &queue_count, nullptr);
+                std::vector<VkQueueFamilyProperties> queues(queue_count);
+                vkGetPhysicalDeviceQueueFamilyProperties(
+                    devices[i], &queue_count, queues.data());
+                bool device_present_queue = false;
+                for (std::uint32_t q = 0; q < queue_count; ++q) {
+                    if (queues[q].queueCount == 0) {
+                        continue;
+                    }
+                    VkBool32 supported = VK_FALSE;
+                    const VkResult support_result =
+                        vkGetPhysicalDeviceSurfaceSupportKHR(
+                            devices[i], q, surface, &supported);
+                    if (support_result == VK_SUCCESS && supported == VK_TRUE) {
+                        device_present_queue = true;
+                        any_present_queue = true;
+                        break;
+                    }
+                }
+                VkSurfaceCapabilitiesKHR capabilities{};
+                const VkResult caps_result =
+                    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+                        devices[i], surface, &capabilities);
+                char line[160]{};
+                std::snprintf(line, sizeof(line),
+                    "Device %u present queue: %s; surface capabilities: %s\n",
+                    i + 1,
+                    device_present_queue ? "available" : "not found",
+                    caps_result == VK_SUCCESS ? "available" : "query failed");
+                report += line;
+            }
+            report += any_present_queue
+                ? "Present support: available on at least one queue family."
+                : "Present support: no compatible queue family found.";
+        }
+    }
+
+    vkDestroySurfaceKHR(instance, surface, nullptr);
+    vkDestroyInstance(instance, nullptr);
+    ANativeWindow_release(window);
     return env->NewStringUTF(report.c_str());
 }
