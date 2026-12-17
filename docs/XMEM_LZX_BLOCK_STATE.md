@@ -61,14 +61,14 @@ References:
 
 The two raw XMem files are available in the personal Library and were re-parsed locally without modifying them. In each file, the first XMem block uses the short two-byte header, so the LZX stream begins at byte offset 2. The first LZX 16-bit little-endian word is `1e20` for Alpental and `1120` for Cobra. LZX reads the most-significant bit of that word first; the optional Intel file-size flag is therefore zero in both samples.
 
-This confirms that these two streams do not declare an Intel file size in the LZX stream header. Keeping `IntelE8Disabled` in the current validator configuration is consistent with the observed samples; toggling E8 is not a supported explanation for their CRC mismatch.
+This confirms that these two streams do not declare an Intel file size in the LZX stream header. Keeping `IntelE8Disabled` in the current validator configuration is consistent with the observed samples. The distinction between output CRCs and BFF stored-entry CRCs is explained by the checksum scope, not by Intel E8.
 
 | Sample | First payload bytes | Intel file-size flag |
 |---|---|---:|
 | Alpental SGB | `1e20a96fb54c0050` | 0 |
 | Cobra 427 FSB | `1120e7d1711b0030` | 0 |
 
-This only rules out a declared Intel E8 transform for these samples. It does not validate the remaining LZX decoding semantics or replace the CRC acceptance test.
+This only rules out a declared Intel E8 transform for these samples. It does not validate the remaining LZX decoding semantics or replace byte-for-byte comparison with a trusted output.
 
 ### 5. Independent decoder candidate
 
@@ -116,7 +116,7 @@ The validator supplies up to two real bytes following each payload. The source a
 - An LZX block header reads a 3-bit type followed by a 24-bit decoded length. The first read obtains a 16-bit word and leaves 13 cached bits; the 24-bit field therefore needs only one additional 16-bit word (two bytes).
 - The only 32-bit `ReadBits` call is the optional Intel file-size field, read immediately after the stream's initial one-bit marker. Both supplied samples have that marker clear, as verified from their first LZX words (`1e20` for Alpental and `1120` for Cobra).
 
-Thus the ordinary block-header and match-offset paths need no more than two bytes beyond a chunk's compressed payload, which the validator supplies from the contiguous XMem stream. The dependency still appends two virtual zero bytes after every supplied chunk, but the source audit does not identify a path in these configured sample streams that needs those additional bytes. This is a source-level bound, not an observation of actual decoder consumption; confirm real output and CRC behavior against trusted output before approving compatibility.
+Thus the ordinary block-header and match-offset paths need no more than two bytes beyond a chunk's compressed payload, which the validator supplies from the contiguous XMem stream. The dependency still appends two virtual zero bytes after every supplied chunk, but the source audit does not identify a path in these configured sample streams that needs those additional bytes. This is a source-level bound, not an observation of actual decoder consumption. Real outputs have now been produced and their CRCs agree with the prior libmspack baseline, but byte-for-byte comparison against a trusted output is still needed.
 
 References:
 - [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
@@ -157,7 +157,7 @@ go build -o xmemlzx .
   -expected-size 1371328 -expected-crc32 6529a98d
 ```
 
-For Alpental, use expected size `1061564` and CRC32 `cbcbbd42`.
+For Alpental, use expected size `1061564` and stored-stream CRC32 `cbcbbd42`.
 
 Do not commit input/output game assets. A zero exit status with `stored_crc32_match=true` confirms that the input XMem stream matches the BFF index's stored-entry CRC. It does not independently validate decoded bytes. The command also reports `output_crc32`; compare that value and, ideally, the full output bytes against a trusted reference before marking the decoder fully compatible. If decoding fails or the stored CRC differs, preserve the log and investigate rather than adjusting expected values.
 
