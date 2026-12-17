@@ -132,11 +132,11 @@ int main(int argc, char **argv) {
         /* Give libmspack the real XMem lookahead, then a bounded zero guard.
          * Its legacy readbits helper requests 16-bit words and signals EOF only
          * after the guard has been consumed. */
-        size_t chunk_len = compressed + lookahead + 16;
+        size_t chunk_len = compressed + lookahead + 256;
         unsigned char *chunk = (unsigned char *)malloc(chunk_len);
         if (!chunk) { fprintf(stderr, "out of memory\n"); status = 1; break; }
         memcpy(chunk, data + payload, compressed + lookahead);
-        memset(chunk + compressed + lookahead, 0, 16);
+        memset(chunk + compressed + lookahead, 0, 256);
         in.input = chunk;
         in.input_len = chunk_len;
         in.input_pos = 0;
