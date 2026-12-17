@@ -56,7 +56,7 @@ the archive (`^crc32.ChecksumIEEE(input)`). This is verified against both
 recovered samples: Cobra's compressed-stream CRC32 is `9ad65672` and its
 complement is `6529a98d`; Alpental's is `343442bd` and its complement is
 `cbcbbd42`. Accordingly, `-expected-crc32` validates the stored compressed
-input, while `output_crc32` reports the decoded output checksum separately.
+input, while `output_crc32` reports the decoded output checksum separately. The Go decoder produced output CRC32 `666d4daf` for Cobra and `1522755a` for Alpental; these match the previously recorded libmspack baseline. This is CRC-level cross-implementation agreement, not a byte-for-byte comparison with a trusted extracted output.
 The declared output sizes are `1371328` bytes for
 Cobra and `1061564` bytes for Alpental.
 
