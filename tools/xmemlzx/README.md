@@ -50,9 +50,9 @@ Alpental) are confirmed values stored in the supplied BFF index metadata:
 `audio\\cars\\cobra_427.fsb` and `tracks\\alpental\\alpental.sgb`.
 Their checksum scope is still unverified: the inventory proves the index
 records the values, but does not prove whether they cover decoded output,
-compressed bytes, or another representation. Treat them as expected output
-CRC candidates, not as independent reference-output proof, until a known-good
-decompressor output matches. The declared output sizes are `1371328` bytes for
+compressed bytes, or another representation. Treat them as BFF index CRC
+values and candidate decoded-output checksums, not as independent
+reference-output proof, until a known-good decompressor output matches. The declared output sizes are `1371328` bytes for
 Cobra and `1061564` bytes for Alpental.
 
 CI also smoke-tests the built executable with valid flags and a deliberately

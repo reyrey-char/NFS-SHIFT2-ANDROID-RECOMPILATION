@@ -6,7 +6,7 @@
 
 The existing diagnostic harness preserves XMem compressed-payload read boundaries, but it still presents all payloads to libmspack as one continuous LZX bitstream. That is not equivalent to the per-XMem-block decoder lifecycle used by the NFS/Shift-family reference implementation inspected here.
 
-The earlier exact-size / wrong-CRC result from the libmspack harness is explained by a confirmed lifecycle mismatch: it treated the entry as one continuous bitstream instead of starting a fresh bit-reader for each XMem block. The source-level lifecycle used by OpenAssetTools is now confirmed, and the go-lzx `ChunkDecoder` follows the same high-level boundary model. This removes one major uncertainty, but does **not** establish decoder compatibility; the two candidate CRC values remain unverified until their provenance is independently established.
+The earlier exact-size / wrong-CRC result from the libmspack harness is explained by a confirmed lifecycle mismatch: it treated the entry as one continuous bitstream instead of starting a fresh bit-reader for each XMem block. The source-level lifecycle used by OpenAssetTools is now confirmed, and the go-lzx `ChunkDecoder` follows the same high-level boundary model. This removes one major uncertainty, but does **not** establish decoder compatibility; the two CRC values are confirmed as BFF index metadata, but their checksum scope and match against decoded output remain unverified.
 
 ## Evidence
 
