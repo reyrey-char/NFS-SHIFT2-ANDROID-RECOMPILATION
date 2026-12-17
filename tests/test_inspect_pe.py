@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from scripts.inspect_pe import PEFormatError, find_embedded_dll_candidates, parse_pe
+from scripts.inspect_pe import PEFormatError, calculate_entropy, find_embedded_dll_candidates, parse_pe
 
 
 def make_pe32_with_import() -> bytes:
@@ -30,6 +30,18 @@ def make_pe32_with_import() -> bytes:
 
 
 class ParsePETests(unittest.TestCase):
+    def test_calculates_entropy(self):
+        self.assertEqual(calculate_entropy(bytes(range(256))), 8.0)
+        self.assertEqual(calculate_entropy(b"A" * 64), 0.0)
+        self.assertEqual(calculate_entropy(b""), 0.0)
+
+    def test_rejects_section_raw_data_out_of_bounds(self):
+        data = bytearray(make_pe32_with_import())
+        section = 0x98 + 224
+        struct.pack_into("<I", data, section + 16, 0x400)
+        with self.assertRaises(PEFormatError):
+            parse_pe(bytes(data))
+
     def test_reads_section_permission_flags(self):
         data = bytearray(make_pe32_with_import())
         section = 0x98 + 224
@@ -40,6 +52,7 @@ class ParsePETests(unittest.TestCase):
         self.assertTrue(result["sections"][0]["executable"])
         self.assertTrue(result["sections"][0]["readable"])
         self.assertTrue(result["sections"][0]["writable"])
+        self.assertGreater(result["sections"][0]["entropy_bits_per_byte"], 0.0)
 
     def test_finds_ascii_and_utf16le_dll_name_candidates(self):
         data = b"prefix\0plugin32.dll\0\0" + "codec-helper.dll".encode("utf-16le")

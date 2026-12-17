@@ -17,6 +17,8 @@ This project uses the **PC release** as its primary source target. Game files mu
 - [x] Record PE machine type, entry point, image base, section table/permissions, and subsystem for the supplied executable.
 - [x] Record normal imports, delay-import absence, exports, relocation metadata, and TLS callback metadata for the supplied executable.
 - [x] Record embedded DLL-name strings as static candidates; this does not prove runtime loading.
+- [x] Inspect the main executable and activation DLL entrypoint stubs; identify runtime protection and `VirtualProtect` transitions.
+- [ ] Capture post-initialization code and resolved module imports from the exact PC runtime.
 - [ ] Inventory every PE module in the full installation and resolve actual dynamic module loads.
 - [ ] Confirm exact edition/store, patch level, language/region, and complete runtime dependency/middleware versions.
 - [x] Validate metadata and stored XMem framing for seven BFF archives (4,120 XMem entries; see static inventory report).

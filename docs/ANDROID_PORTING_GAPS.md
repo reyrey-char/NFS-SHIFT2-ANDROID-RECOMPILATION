@@ -26,7 +26,9 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 ### A. Executable and CPU strategy
 - [x] Inspect the supplied `SHIFT2U.exe` PE32 headers, x86 machine type, entry point, sections/permissions, normal imports, exports, relocation metadata, and TLS callbacks; see [static inventory](game-build-notes/shift2u-static-inventory.md).
 - [ ] Inventory the complete installation's PE modules and resolve actual dynamically loaded DLLs; the supplied DLL bundle is incomplete.
-- [ ] Analyze control flow, x87/SSE use, executable/writable sections, exception behavior, and indirect branches.
+- [x] Statically inspect the supplied PE entrypoints and identify the main EXE/activation DLL runtime-protection stubs and XTEA-family transform pattern.
+- [ ] Capture the post-initialization image and resolved imports from an authorized Windows runtime; recover the main EXE's runtime key/state and decrypted code layout.
+- [ ] Analyze the recovered game code's control flow, x87/SSE use, exception behavior, and indirect branches.
 - [ ] Evaluate x86-to-ARM64 translation/recompilation on a representative code sample.
 - [ ] Audit x87/SSE, exception, callback, indirect-branch, and multithreading requirements.
 - [ ] Define Windows API compatibility or subsystem replacement strategy.

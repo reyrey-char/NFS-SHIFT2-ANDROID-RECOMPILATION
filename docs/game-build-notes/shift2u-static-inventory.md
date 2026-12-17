@@ -130,3 +130,54 @@ This is not a decompression claim. Independent byte-for-byte output comparison r
 7. Select an Android-compatible decoder/runtime integration path and test it on physical Android hardware.
 
 No installer, executable, DLL, BFF archive, XMem payload, decoded asset, or third-party decoder source is included in this repository.
+
+
+## Entrypoint protection and section entropy findings
+
+The entrypoints were disassembled from their actual PE entry-point addresses, not by assuming that a linear sweep from the beginning of the containing section reaches valid code.
+
+### Main executable
+
+- Entry-point RVA: `0x00FF7049` (preferred VA `0x013F7049`).
+- The stub dispatches through the import thunk for `activation.x86.dll` ordinal 1.
+- It contains API resolver references for `VirtualProtect`, `LoadLibraryA`, `GetProcAddress`, and `GetModuleHandleA`.
+- The runtime transform requests page protection `0x40` (`PAGE_EXECUTE_READWRITE`) for a region beginning at RVA `0x00FF7222`, with length `0x00E3D313`, then restores the prior protection.
+- The transform body uses a 32-round, two-word XTEA-family stream construction with delta `0x9E3779B9`. The main executable's runtime key/state is not recovered from the on-disk file.
+
+### Activation module
+
+- File: `activation.x86.dll`; PE32/x86; preferred image base `0x10000000`.
+- Entry-point RVA: `0x004BA049`; the stub checks for `DLL_PROCESS_ATTACH`.
+- It changes the protection of a region beginning at RVA `0x004BA1F3`, length `0x00143FAD`, to `PAGE_EXECUTE_READWRITE`, applies the same 32-round XTEA-family transform pattern, and restores the previous protection.
+- Its export directory reports the internal module name `protect.dll` and two ordinal-only exports. The main executable imports ordinal 1 from this DLL.
+- This is strong evidence of a runtime protection/activation layer. It does not identify a specific DRM vendor or establish the legal/operational behavior of the activation system.
+
+### Per-section Shannon entropy
+
+Entropy is a triage signal, not proof of encryption or packing. Values are calculated over raw section bytes; virtual-only sections have no raw entropy value.
+
+| Main executable section | Entropy (bits/byte) |
+|---|---:|
+| `.text` | 8.0000 |
+| `.rdata` | 6.1625 |
+| `.data` | 7.9993 |
+| `.tls` | 0.0000 |
+| `.rsrc` | 3.9993 |
+| `yrVZ2xw` | N/A (no raw data) |
+| `HM` | N/A (4 MiB virtual-only RWX section) |
+| `9i0Ttv6h` | 8.0000 |
+| `asyQa` | 3.6791 |
+
+| Activation DLL section | Entropy (bits/byte) |
+|---|---:|
+| `.text` | 7.9996 |
+| `.rdata` | 5.8324 |
+| `.data` | 3.9115 |
+| `.rsrc` | 4.7015 |
+| `.reloc` | 7.9949 |
+| `o5v` | N/A (64 KiB virtual-only section) |
+| `XHmhFT` | N/A (4 MiB virtual-only code section) |
+| `ZU` | 7.9999 |
+| `5Hbf` | 5.9424 |
+
+The high-entropy executable sections, runtime page-permission changes, dynamic API resolution, and transform stubs together indicate that the on-disk code is not a reliable representation of the code that executes after initialization. The next CPU-feasibility milestone is a controlled, authorized runtime capture of the post-initialization image and resolved imports. No decrypted code or activation key material is included in this repository.

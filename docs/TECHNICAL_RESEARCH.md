@@ -25,6 +25,12 @@ The image imports `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`, and `Vir
 
 The supplied `NFSSHIFT2U_DLL.zip` contains eight localized `GDFBinary.*.dll` files and `activation.x86.dll`, all PE32/x86. This is not the complete game runtime DLL set. The exact edition, patch level, and full installation directory remain unrecorded. See [the metadata-only inventory](game-build-notes/shift2u-static-inventory.md).
 
+### Protected entrypoints and section entropy
+
+Disassembly was started at the actual PE entry-point RVAs rather than at the beginning of the containing sections. Both the main executable (`SHIFT2U.exe`, entry RVA `0x00FF7049`) and `activation.x86.dll` (entry RVA `0x004BA049`) contain runtime protection stubs. The activation DLL checks for `DLL_PROCESS_ATTACH`, changes a large in-image region to `PAGE_EXECUTE_READWRITE` using a dynamically resolved `VirtualProtect`, applies a 32-round XTEA-family stream transform, and restores the previous page protection. The main executable's stub calls ordinal 1 from `activation.x86.dll`, resolves APIs including `VirtualProtect`, and applies the same transform family to a much larger image range. The activation DLL export directory reports internal module name `protect.dll` with two ordinal-only exports. This is evidence of a protection/activation layer; no vendor attribution is established.
+
+Per-section Shannon entropy reinforces the finding but is not conclusive on its own. In the main executable, `.text` and `9i0Ttv6h` are approximately 8.0000 bits/byte and `.data` is 7.9993. In the activation DLL, `.text` is 7.9996 and `ZU` is 7.9999. The DLL also contains a 4 MiB virtual-only code section. These observations make direct static recompilation of the on-disk image unsafe to assume: the runtime-initialized code and resolved imports must be captured or otherwise reconstructed first. The transform's main-executable key derivation and the complete post-initialization image remain unresolved.
+
 Seven supplied BFF archives have passed v3 metadata checks and a local XMem framing/CRC harness: 4,120 XMem entries, 6,391 blocks, 128,780,457 declared output bytes, no payload overlaps, no stored-CRC mismatches, and one five-byte zero suffix on each extended block. This verifies archive metadata and framing only. Independent byte-for-byte decompression remains established for the Cobra 427 FSB and Alpental SGB samples only.
 
 ## 2. Why PC is a better starting point than Xbox 360

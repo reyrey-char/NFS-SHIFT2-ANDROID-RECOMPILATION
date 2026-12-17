@@ -22,7 +22,7 @@ On Windows PowerShell:
 py -3 scripts/inspect_pe.py "C:\Games\Shift 2" --output shift2-pe-report.json
 ```
 
-The PE scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata and permission flags, imported DLL/function names, delay-load DLL/function names, exported symbols, base-relocation summaries, TLS callback RVAs, and static hints for dynamic DLL-loading APIs. It also records ASCII and UTF-16LE DLL-name strings embedded in the image and flags names already present in the static import table. These are search leads only: a string does not prove that a module is loaded or used at runtime.
+The PE scanner checks executable candidates with `.exe`, `.dll`, `.asi`, and `.ocx` extensions. For each file it records the path, byte size, SHA-256 digest, PE format, machine architecture, timestamp, image base, entry-point RVA, section metadata, permission flags, and per-section Shannon entropy, imported DLL/function names, delay-load DLL/function names, exported symbols, base-relocation summaries, TLS callback RVAs, and static hints for dynamic DLL-loading APIs. It also records ASCII and UTF-16LE DLL-name strings embedded in the image and flags names already present in the static import table. These are search leads only: a string does not prove that a module is loaded or used at runtime.
 
 The report does not contain executable bytes, section contents, game assets, activation data, or extracted archives. Review the report before sharing it; paths may disclose local usernames or directory names. Keep the report local unless you intentionally remove private path information.
 
@@ -35,6 +35,12 @@ python3 scripts/inspect_bff.py "/path/to/Shift 2 installation" --output shift2-b
 ```
 
 On Android, the same script can run in a Python environment that supports Python 3.10 or newer. It checks `.bff` files recursively and records only file paths, sizes, and the first four bytes. The signature `PAK ` is labeled as a Slightly Mad Studios BFF candidate, based on the public QuickBMS script for Shift 1 and Shift 2. The reversed byte sequence ` KAP` is recorded only as an unattributed candidate. The tool deliberately does not infer platform or endianness from four bytes. A signature match is not full archive validation. No archive index is parsed and no asset is extracted. Keep reports local because paths can disclose private directory names.
+
+## Protected executable entrypoint analysis
+
+For the supplied PC build, disassemble from the PE entry-point VA (preferred image base + entry-point RVA), not from a linear sweep beginning at the section boundary. The first-pass disassembly found a runtime protection stub in both `SHIFT2U.exe` and `activation.x86.dll`. The stubs resolve APIs including `VirtualProtect`, request `PAGE_EXECUTE_READWRITE` (`0x40`) for large in-image ranges, run a 32-round XTEA-family stream transform, then restore the prior page protection. The main executable calls ordinal 1 from `activation.x86.dll`; that DLL's export directory identifies its internal module name as `protect.dll` and exposes two ordinal-only exports. Treat this as evidence of a runtime protection/activation layer, not identification of a particular DRM vendor. The precise main-executable key derivation and post-initialization memory image remain unresolved.
+
+The new `entropy_bits_per_byte` field is a triage metric, not a packer verdict. Very high entropy in executable sections is consistent with encrypted/packed code, but must be combined with entrypoint and runtime evidence.
 
 ## Observed version-3 BFF metadata and raw entry extraction
 

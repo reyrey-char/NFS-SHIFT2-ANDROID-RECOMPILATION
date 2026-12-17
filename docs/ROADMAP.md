@@ -21,7 +21,9 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Record the supplied executable's normal imports, exports, delay-import absence, relocation/TLS metadata, dynamic-loader API imports, and embedded DLL-name candidates.
 - [ ] Resolve actual dynamically loaded module targets and the complete runtime dependency graph from the full installation or runtime tracing.
 - [x] Add static PE import hints for APIs commonly used to load or resolve DLLs dynamically.
-- [x] Record PE section permission flags and embedded ASCII/UTF-16LE DLL-name candidates, explicitly treating strings as unverified load candidates.
+- [x] Record PE section permission flags, per-section entropy, and embedded ASCII/UTF-16LE DLL-name candidates, explicitly treating strings as unverified load candidates.
+- [x] Disassemble the exact PE entry points and identify runtime protection stubs in `SHIFT2U.exe` and `activation.x86.dll`, including dynamic API resolution, `VirtualProtect` transitions, and a 32-round XTEA-family transform.
+- [ ] Capture and inspect the post-initialization memory image and resolved imports from an authorized Windows runtime; do not attempt static recompilation from the protected on-disk bytes.
 - [x] Add a conservative signature-only BFF inventory tool based on the public Shift-family QuickBMS script; do not infer platform or endianness from the signature alone.
 - [x] Record metadata-only reconnaissance for seven supplied BFF archives (AUDIOMOVIES, AC_Cobra_427, Alpental, MenuSetup, MenuTextures, Menu_Background, Shaders).
 - [x] Parse and bounds-check version-3 BFF index/name metadata against all seven supplied archives; retain metadata-only JSON output.

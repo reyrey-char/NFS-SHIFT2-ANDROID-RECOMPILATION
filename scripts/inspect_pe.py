@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import struct
 from pathlib import Path
@@ -48,6 +49,22 @@ class Reader:
             raise PEFormatError(f"unterminated string at file offset 0x{offset:X}")
         return self.data[offset:end].decode("ascii", errors="replace")
 
+
+
+
+def calculate_entropy(data: bytes) -> float:
+    """Return Shannon entropy in bits per byte (0 for an empty buffer)."""
+    if not data:
+        return 0.0
+    counts = [0] * 256
+    for value in data:
+        counts[value] += 1
+    length = len(data)
+    return -sum(
+        (count / length) * math.log2(count / length)
+        for count in counts
+        if count
+    )
 
 
 def find_embedded_dll_candidates(data: bytes) -> list[dict[str, Any]]:
@@ -106,13 +123,17 @@ def parse_pe(data: bytes) -> dict[str, Any]:
     for index in range(section_count):
         off = section_offset + index * 40
         name, virtual_size, virtual_address, raw_size, raw_ptr = r.unpack("<8sIIII", off)
+        if raw_size and raw_ptr + raw_size > len(data):
+            raise PEFormatError(f"section {index} raw data extends beyond file")
         section_flags = r.unpack("<I", off + 36)[0]
+        raw_section = data[raw_ptr:raw_ptr + raw_size] if raw_size else b""
         sections.append({
             "name": name.split(b"\0", 1)[0].decode("ascii", errors="replace"),
             "virtual_address": virtual_address,
             "virtual_size": virtual_size,
             "raw_size": raw_size,
             "raw_offset": raw_ptr,
+            "entropy_bits_per_byte": round(calculate_entropy(raw_section), 4) if raw_size else None,
             "characteristics": f"0x{section_flags:08X}",
             "contains_code": bool(section_flags & 0x00000020),
             "contains_initialized_data": bool(section_flags & 0x00000040),
