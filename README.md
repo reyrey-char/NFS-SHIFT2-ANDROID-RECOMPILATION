@@ -2,7 +2,7 @@
 
 An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (PC)**.
 
-> **Status: Android ARM64 diagnostic APK and Vulkan clear-color presentation verified on physical Mali-G615 MC6 hardware; first-pass static inspection of the supplied PC executable and seven BFF archives is also complete.** Static entrypoint analysis also found a runtime protection layer in the supplied executable and activation DLL; post-initialization code capture is now a prerequisite for reliable CPU translation. These are research/platform milestones only. There is still no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
+> **Status: Android ARM64 diagnostic APK and Vulkan clear-color presentation verified on physical Mali-G615 MC6 hardware; first-pass static inspection of the supplied PC executable and seven BFF archives is also complete.** Static entrypoint analysis also mapped the main executable's activation-DLL handoff and zero-fill runtime-state region; post-initialization behavior remains unverified and blocks CPU-translation decisions. These are research/platform milestones only. There is still no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
 
 ## Goal
 

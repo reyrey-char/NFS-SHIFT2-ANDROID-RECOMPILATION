@@ -27,7 +27,8 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [x] Inspect the supplied `SHIFT2U.exe` PE32 headers, x86 machine type, entry point, sections/permissions, normal imports, exports, relocation metadata, and TLS callbacks; see [static inventory](game-build-notes/shift2u-static-inventory.md).
 - [ ] Inventory the complete installation's PE modules and resolve actual dynamically loaded DLLs; the supplied DLL bundle is incomplete.
 - [x] Statically inspect the supplied PE entrypoints and identify the main EXE/activation DLL runtime-protection stubs and XTEA-family transform pattern.
-- [ ] Capture the post-initialization image and resolved imports from an authorized Windows runtime; recover the main EXE's runtime key/state and decrypted code layout.
+- [x] Trace the static activation handoff and identify the zero-fill runtime-state region consumed by the main EXE's transform stub.
+- [ ] Establish the exact authorized PC runtime/build and document post-initialization module/API behavior at a high level; do not bypass activation or store secrets/decrypted commercial code.
 - [ ] Analyze the recovered game code's control flow, x87/SSE use, exception behavior, and indirect branches.
 - [ ] Evaluate x86-to-ARM64 translation/recompilation on a representative code sample.
 - [ ] Audit x87/SSE, exception, callback, indirect-branch, and multithreading requirements.
@@ -80,4 +81,4 @@ Before a full Android game build is claimed:
 
 ## Current conclusion
 
-The PC version is now the primary source target. A first-pass static inspection confirms the supplied main executable is PE32/x86 and identifies a partial static import list; the complete dynamic dependency graph and exact game build remain unknown. Seven supplied BFF archives pass metadata and XMem framing/CRC checks, but only two entries have independent byte-for-byte decompression proof. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.
+The PC version is now the primary source target. Static inspection confirms the supplied main executable is PE32/x86, identifies a partial static import list, and maps a protection/activation handoff to a zero-fill runtime-state region; runtime values and exact activation behavior remain unknown. The complete dynamic dependency graph and exact game build remain unresolved. Seven supplied BFF archives pass metadata and XMem framing/CRC checks, but only two entries have independent byte-for-byte decompression proof. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.

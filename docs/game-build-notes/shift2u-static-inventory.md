@@ -139,17 +139,20 @@ The entrypoints were disassembled from their actual PE entry-point addresses, no
 ### Main executable
 
 - Entry-point RVA: `0x00FF7049` (preferred VA `0x013F7049`).
-- The stub dispatches through the import thunk for `activation.x86.dll` ordinal 1.
+- The stub dispatches through the import thunk for `activation.x86.dll` ordinal 1 (IAT RVA `0x01E353DD`).
+- The call passes a pointer to the zero-fill-only `yrVZ2xw` section (RVA `0x00BE7000`) and a pointer to a 32-character activation-related ASCII constant embedded at RVA `0x00FF7028`. The constant is intentionally not reproduced in this report.
+- After that call, the transform setup reads four 32-bit words from RVA `0x00BE7030`—the first 16 bytes at offset `+0x30` inside the zero-fill-only section—as its key/state words. Those bytes are zero in the on-disk file; their runtime values and the activation routine's behavior are not established by static inspection.
 - It contains API resolver references for `VirtualProtect`, `LoadLibraryA`, `GetProcAddress`, and `GetModuleHandleA`.
 - The runtime transform requests page protection `0x40` (`PAGE_EXECUTE_READWRITE`) for a region beginning at RVA `0x00FF7222`, with length `0x00E3D313`, then restores the prior protection.
-- The transform body uses a 32-round, two-word XTEA-family stream construction with delta `0x9E3779B9`. The main executable's runtime key/state is not recovered from the on-disk file.
+- The transform body uses a 32-round, two-word XTEA-family stream construction with delta `0x9E3779B9`; the loop generates two words that are XORed with successive 8-byte data blocks. This is a static algorithm identification, not a recovered runtime key or proof of the transformed region's final semantics.
 
 ### Activation module
 
 - File: `activation.x86.dll`; PE32/x86; preferred image base `0x10000000`.
 - Entry-point RVA: `0x004BA049`; the stub checks for `DLL_PROCESS_ATTACH`.
 - It changes the protection of a region beginning at RVA `0x004BA1F3`, length `0x00143FAD`, to `PAGE_EXECUTE_READWRITE`, applies the same 32-round XTEA-family transform pattern, and restores the previous protection.
-- Its export directory reports the internal module name `protect.dll` and two ordinal-only exports. The main executable imports ordinal 1 from this DLL.
+- Its export directory reports the internal module name `protect.dll` and two ordinal-only exports. The main executable imports ordinal 1 from this DLL; the export table maps ordinal 1 to RVA `0x00001610` in `.text`, whose raw bytes have near-maximum entropy. A linear disassembly of that on-disk export target is therefore not reliable evidence of its runtime behavior.
+- The DLL entrypoint's own transform uses four 32-bit words embedded in its stub, but this report deliberately omits their values. Its high-entropy `.text` and the main executable's activation handoff mean the activation routine cannot be characterized from the static export target alone.
 - This is strong evidence of a runtime protection/activation layer. It does not identify a specific DRM vendor or establish the legal/operational behavior of the activation system.
 
 ### Per-section Shannon entropy
@@ -180,4 +183,4 @@ Entropy is a triage signal, not proof of encryption or packing. Values are calcu
 | `ZU` | 7.9999 |
 | `5Hbf` | 5.9424 |
 
-The high-entropy executable sections, runtime page-permission changes, dynamic API resolution, and transform stubs together indicate that the on-disk code is not a reliable representation of the code that executes after initialization. The next CPU-feasibility milestone is a controlled, authorized runtime capture of the post-initialization image and resolved imports. No decrypted code or activation key material is included in this repository.
+The high-entropy executable sections, runtime page-permission changes, dynamic API resolution, activation handoff, zero-fill runtime state, and transform stubs together indicate that the on-disk code is not a reliable representation of the code that executes after initialization. The next CPU-feasibility milestone is to establish the exact authorized runtime/build and document the post-initialization module/API behavior at a high level before choosing any translation approach. Do not patch out activation checks or place activation secrets, runtime keys, or decrypted commercial code in this repository.
