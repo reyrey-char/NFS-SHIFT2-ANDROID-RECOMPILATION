@@ -326,15 +326,41 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                 const VkResult formats_result =
                     vkGetPhysicalDeviceSurfaceFormatsKHR(
                         devices[i], surface, &format_count, nullptr);
+                std::vector<VkSurfaceFormatKHR> formats;
+                if (formats_result == VK_SUCCESS && format_count > 0) {
+                    formats.resize(format_count);
+                    const VkResult enumerate_result =
+                        vkGetPhysicalDeviceSurfaceFormatsKHR(
+                            devices[i], surface, &format_count, formats.data());
+                    if (enumerate_result != VK_SUCCESS) {
+                        formats.clear();
+                    } else {
+                        formats.resize(format_count);
+                    }
+                }
+
                 std::uint32_t present_mode_count = 0;
                 const VkResult modes_result =
                     vkGetPhysicalDeviceSurfacePresentModesKHR(
                         devices[i], surface, &present_mode_count, nullptr);
+                std::vector<VkPresentModeKHR> present_modes;
+                if (modes_result == VK_SUCCESS && present_mode_count > 0) {
+                    present_modes.resize(present_mode_count);
+                    const VkResult enumerate_result =
+                        vkGetPhysicalDeviceSurfacePresentModesKHR(
+                            devices[i], surface, &present_mode_count,
+                            present_modes.data());
+                    if (enumerate_result != VK_SUCCESS) {
+                        present_modes.clear();
+                    } else {
+                        present_modes.resize(present_mode_count);
+                    }
+                }
 
-                char line[320]{};
+                char line[384]{};
                 std::snprintf(line, sizeof(line),
-                    "Device %u graphics queue: %s; present queue: %s\n"
-                    "  Surface capabilities: %s; formats: %s (%u); present modes: %s (%u)\n",
+                    "Device %u graphics queue: %s; present queue: %s\\n"
+                    "  Surface capabilities: %s; formats: %s (%u); present modes: %s (%u)\\n",
                     i + 1,
                     graphics_queue_index == no_queue ? "not found" : "available",
                     present_queue_index == no_queue ? "not found" : "available",
@@ -344,14 +370,50 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                     modes_result == VK_SUCCESS ? "available" : "query failed",
                     present_mode_count);
                 report += line;
+
+                for (std::size_t f = 0; f < formats.size(); ++f) {
+                    char format_line[128]{};
+                    std::snprintf(format_line, sizeof(format_line),
+                        "  Format %zu: VkFormat %d, color space %d\\n",
+                        f + 1, static_cast<int>(formats[f].format),
+                        static_cast<int>(formats[f].colorSpace));
+                    report += format_line;
+                }
+                for (std::size_t m = 0; m < present_modes.size(); ++m) {
+                    const char* mode_name = "unknown";
+                    switch (present_modes[m]) {
+                        case VK_PRESENT_MODE_IMMEDIATE_KHR:
+                            mode_name = "IMMEDIATE"; break;
+                        case VK_PRESENT_MODE_MAILBOX_KHR:
+                            mode_name = "MAILBOX"; break;
+                        case VK_PRESENT_MODE_FIFO_KHR:
+                            mode_name = "FIFO"; break;
+                        case VK_PRESENT_MODE_FIFO_RELAXED_KHR:
+                            mode_name = "FIFO_RELAXED"; break;
+                        default: break;
+                    }
+                    char mode_line[96]{};
+                    std::snprintf(mode_line, sizeof(mode_line),
+                        "  Present mode %zu: %s (%d)\\n",
+                        m + 1, mode_name, static_cast<int>(present_modes[m]));
+                    report += mode_line;
+                }
                 if (caps_result == VK_SUCCESS) {
-                    char extent_line[160]{};
+                    char extent_line[256]{};
                     std::snprintf(extent_line, sizeof(extent_line),
-                        "  Image count: min %u, max %u; current extent: %u x %u\n",
+                        "  Image count: min %u, max %u; current extent: %u x %u\\n"
+                        "  Image extent limits: %u x %u to %u x %u\\n"
+                        "  Supported usage flags: 0x%08x; transforms: 0x%08x\\n",
                         capabilities.minImageCount,
                         capabilities.maxImageCount,
                         capabilities.currentExtent.width,
-                        capabilities.currentExtent.height);
+                        capabilities.currentExtent.height,
+                        capabilities.minImageExtent.width,
+                        capabilities.minImageExtent.height,
+                        capabilities.maxImageExtent.width,
+                        capabilities.maxImageExtent.height,
+                        capabilities.supportedUsageFlags,
+                        capabilities.supportedTransforms);
                     report += extent_line;
                 }
                 if (graphics_queue_index != no_queue &&
