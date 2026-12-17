@@ -39,8 +39,8 @@ The Android diagnostic app sends a fixed synthetic XMem entry through the C ABI.
 
 ## Verification boundary
 
-- Host C-shared ABI smoke test: locally built and called from a C harness; returned "abc" successfully. The C harness also verifies stored-CRC and output-capacity rejection. CI execution is pending.
-- Android ARM64 cross-build and APK packaging: CI verification pending; workflows are configured to verify the ARM64 shared object, ELF SONAME, JNI link dependency, and both native libraries in the APK.
+- Host C-shared ABI smoke test: passed locally and in CI; the C harness decoded "abc" and verified stored-CRC and output-capacity rejection.
+- Android ARM64 cross-build and APK packaging: passed. CI verified the ARM64 shared object, ELF SONAME, JNI DT_NEEDED dependency, and both native libraries inside the APK.
 - Physical Android execution: pending. The app must be launched on a physical ARM64 device and the UI must report the synthetic XMem decode as PASS.
 - Real BFF asset loading, caching, streaming, and game integration: not implemented.
 
