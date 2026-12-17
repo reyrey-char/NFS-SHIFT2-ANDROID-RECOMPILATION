@@ -447,6 +447,9 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                 }
                 if (!has_selected_format && !formats.empty()) {
                     selected_format = formats.front();
+                    if (selected_format.format == VK_FORMAT_UNDEFINED) {
+                        selected_format.format = VK_FORMAT_B8G8R8A8_UNORM;
+                    }
                     has_selected_format = true;
                 }
 
