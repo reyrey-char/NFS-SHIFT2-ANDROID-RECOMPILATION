@@ -109,21 +109,14 @@ For a payload inside the contiguous XMem entry, those bytes are the actual
 following bytes (the next short header or the extended suffix). Raw
 uncompressed-block copies have a separate payload-length check.
 
-The validator now supplies up to two real bytes following each payload to
-model this OpenAssetTools behavior. However, go-lzx unconditionally appends
-two additional virtual zero bytes after **every** supplied chunk, not only
-after the whole XMem stream. OpenAssetTools' custom C decoder allows at most
-two bytes of overread before rejecting further input, so the Go decoder may
-be more permissive if it consumes those extra virtual bytes. This difference
-is not currently configurable through the pinned ChunkDecoder API.
+The validator supplies up to two real bytes following each payload. These are sufficient for the dependency's ordinary bit refills on the two inspected samples:
 
-This is a **source-derived compatibility hypothesis**, not a proven match for
-Microsoft's native XMem implementation. It must be validated against both real
-samples and, ideally, output from the actual Windows/native API before decoder
-compatibility is approved. If the Go decoder consumes the extra virtual bytes
-on real samples, the next step is a small maintained fork/adapter that can
-disable per-chunk virtual padding while preserving the actual two-byte
-lookahead and final whole-stream guard.
+- `HuffmanTree.Decode()` peeks at most 16 bits (`maxHuffmanCodeBits`).
+- The other compressed-block and block-header bit-field reads are at most 16 bits.
+- The only 32-bit `ReadBits` call is the optional Intel file-size field, read immediately after the stream's initial one-bit marker. Both supplied samples have that marker clear, as verified from their first LZX words (`1e20` for Alpental and `1120` for Cobra).
+- `BitStream.readWord()` obtains one 16-bit word per refill. Therefore, after the two real lookahead bytes have been supplied, the decoder does not need its two virtual zero bytes to complete a refill at these XMem boundaries.
+
+The dependency still appends two virtual zero bytes after every supplied chunk, so the API is more permissive in principle. The source audit narrows the concern for these two samples but does not prove the actual bytes consumed during their decode, nor does it establish equivalence for streams with a set Intel marker or other future decoder changes. Do not fork the dependency on this theoretical difference alone. Confirm actual decode results and CRC behavior against trusted output before approving compatibility.
 
 References:
 - [QuickBMS unz.c, `unxmemlzx()`](https://github.com/mistydemeo/quickbms/blob/master/unz.c)
@@ -144,7 +137,7 @@ The synthetic test is a lifecycle check, not proof of compatibility with the rea
 
 ## Current measured baseline
 
-| Sample | XMem blocks | Declared output total | Actual output | Current libmspack CRC | Candidate CRC target (provenance unverified) |
+| Sample | XMem blocks | Declared output total | Actual output | Current libmspack CRC | BFF index CRC (scope unverified) |
 |---|---:|---:|---:|---|---|
 | Alpental SGB | 33 | 1,061,564 | 1,061,564 | `1522755a` | `cbcbbd42` |
 | Cobra 427 FSB | 42 | 1,371,328 | 1,371,328 | `666d4daf` | `6529a98d` |
