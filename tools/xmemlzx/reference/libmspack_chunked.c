@@ -22,6 +22,7 @@ static int mem_read(struct mspack_file *file, void *buffer, int bytes) {
     if (!f || !buffer || bytes < 0) return -1;
     size_t available = f->input_len - f->input_pos;
     size_t count = available < (size_t)bytes ? available : (size_t)bytes;
+    if (count != (size_t)bytes) return -1;
     if (count) memcpy(buffer, f->input + f->input_pos, count);
     f->input_pos += count;
     return (int)count;
@@ -99,7 +100,7 @@ int main(int argc, char **argv) {
 
     struct mem_file in = {0}, out = {0};
     struct lzxd_stream *decoder = lzxd_init(&system_api, &in.base, &out.base,
-                                            17, 0, 65536, (off_t)expected, 0);
+                                            17, 0, 131072, (off_t)expected, 0);
     if (!decoder) {
         fprintf(stderr, "lzxd_init failed\n"); free(data); return 1;
     }
@@ -132,7 +133,15 @@ int main(int argc, char **argv) {
         /* Give libmspack the real XMem lookahead, then a bounded zero guard.
          * Its legacy readbits helper requests 16-bit words and signals EOF only
          * after the guard has been consumed. */
-        size_t chunk_len = compressed + lookahead + 256;
+        /* libmspack's read callback must satisfy the full input-buffer read.
+         * Supply one complete 128 KiB buffer per XMem chunk and zero-pad only
+         * after the real payload plus the two bytes of contiguous lookahead. */
+        const size_t input_buffer_size = 131072;
+        if (compressed + lookahead > input_buffer_size) {
+            fprintf(stderr, "block=%u compressed input exceeds decoder buffer\\n", blocks);
+            status = 1; break;
+        }
+        size_t chunk_len = input_buffer_size;
         unsigned char *chunk = (unsigned char *)malloc(chunk_len);
         if (!chunk) { fprintf(stderr, "out of memory\n"); status = 1; break; }
         memcpy(chunk, data + payload, compressed + lookahead);
