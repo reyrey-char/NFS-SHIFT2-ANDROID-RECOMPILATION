@@ -1,6 +1,6 @@
 # Android platform feasibility and porting gaps — PC source target
 
-**Status: Android ARM64 NDK library and diagnostic APK builds are CI-verified; physical-device execution and game-runtime support remain unverified.** The primary game source is the PC release. This document separates Android platform proof from game compatibility work.
+**Status: Android ARM64 diagnostic APK and one Vulkan clear-color presentation are verified on physical Mali-G615 MC6 hardware; game-runtime support remains unverified.** The primary game source is the PC release. This document separates Android platform proof from game compatibility work.
 
 ## Known PC-side requirements to verify
 
@@ -12,12 +12,12 @@ https://www.pcgamingwiki.com/wiki/Shift_2_Unleashed
 A deliberately small native library under `android/native/`:
 - builds with Android NDK r27c and CMake for `arm64-v8a`;
 - links the Android Vulkan loader;
-- checks and enables `VK_KHR_surface` plus `VK_KHR_android_surface` when both are available;
-- creates a minimal Vulkan instance and enumerates physical devices;
-- reports GPU/API/driver details and per-device `VK_KHR_swapchain` availability;
-- checks for a graphics queue family.
+- creates an Android `VkSurfaceKHR` from the `SurfaceView`;
+- queries surface capabilities, formats, present modes, and graphics/present queue-family support;
+- creates a logical device with `VK_KHR_swapchain`, retrieves graphics/present queues, and creates a surface-compatible swapchain;
+- acquires a swapchain image, submits a clear-color render pass, and presents one diagnostic frame.
 
-This is extension discovery only; it does not create an Android surface, query present support, create a logical device/swapchain, or present a frame.
+Physical-device verification on Mali-G615 MC6 (Vulkan device API 1.3.247): logical-device creation returned `VK_SUCCESS`, swapchain creation returned `VK_SUCCESS` at 1100 × 288 with five images, and `vkQueuePresentKHR` returned `VK_SUCCESS` (0). The dark-blue clear-color frame was visible. This proves one presentation on this device only; it does not prove game rendering or repeated lifecycle stability.
 
 The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow packages it into a diagnostic APK. Neither workflow compiles game code, translates x86 instructions, provides Windows APIs, or ports Direct3D 9.
 
@@ -40,12 +40,13 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 
 ### C. Graphics
 - [x] Add a native Vulkan loader/instance/physical-device/graphics-queue diagnostic probe.
-- [ ] Run the Vulkan diagnostic on physical Android devices and record GPU/driver output.
+- [x] Run the Vulkan diagnostic on a physical Mali-G615 MC6 Android device and record GPU/driver output.
 - [ ] Inventory the game's Direct3D 9.0c API and shader model 3.0 usage.
 - [ ] Evaluate an Android-compatible D3D9-to-Vulkan translation path.
 - [ ] If translation is unsuitable, define the renderer replacement boundary.
-- [ ] Create an Android surface and present a test frame.
+- [x] Create an Android surface and present a clear-color test frame on physical hardware.
 - [ ] Test render-target formats, depth/stencil, shader behavior, synchronization, and lifecycle.
+- [ ] Stress-test surface resize, destroy/recreate, and Activity pause/resume cycles on physical Android hardware.
 
 ### D. Assets, audio, and input
 - [ ] Inventory PC BFF archives and confirm the exact format variants.
@@ -58,7 +59,7 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 ### E. Packaging and validation
 - [x] Build native libraries for arm64-v8a in CI.
 - [x] Package a diagnostic Android app shell in CI.
-- [ ] Install and run the diagnostic APK on a physical Android device.
+- [x] Install and run the diagnostic APK on a physical Android device (Mali-G615 MC6).
 - [ ] Package only original project code and legally distributable dependencies.
 - [ ] Test on real ARM64 devices and multiple GPU vendors.
 - [ ] Record minimum Android API, CPU ISA, Vulkan requirements, memory use, and limitations.
@@ -74,4 +75,4 @@ Before a full Android game build is claimed:
 
 ## Current conclusion
 
-The PC version is now the primary source target. It avoids Xbox 360-specific PowerPC/XEX and Xenos work, but it introduces a 32-bit x86-to-ARM64 execution problem and Windows/Direct3D 9 compatibility work. The Android NDK/Vulkan probe is a useful foundation only; it is not a game port.
+The PC version is now the primary source target. It avoids Xbox 360-specific PowerPC/XEX and Xenos work, but it introduces a 32-bit x86-to-ARM64 execution problem and Windows/Direct3D 9 compatibility work. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.
