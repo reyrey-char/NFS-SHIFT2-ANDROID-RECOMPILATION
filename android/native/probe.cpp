@@ -205,6 +205,259 @@ static std::string vulkan_report() {
     return report;
 }
 
+static VkResult present_clear_color_frame(
+        VkDevice device, VkQueue graphics_queue, VkQueue present_queue,
+        std::uint32_t graphics_queue_family, VkSwapchainKHR swapchain,
+        VkFormat format, VkExtent2D extent) {
+    VkResult result = VK_SUCCESS;
+    std::vector<VkImage> images;
+    std::vector<VkImageView> image_views;
+    std::vector<VkFramebuffer> framebuffers;
+    VkRenderPass render_pass = VK_NULL_HANDLE;
+    VkCommandPool command_pool = VK_NULL_HANDLE;
+    VkCommandBuffer command_buffer = VK_NULL_HANDLE;
+    VkSemaphore image_available = VK_NULL_HANDLE;
+    VkSemaphore render_finished = VK_NULL_HANDLE;
+    VkFence render_fence = VK_NULL_HANDLE;
+
+    const auto cleanup = [&]() {
+        vkDeviceWaitIdle(device);
+        if (render_fence != VK_NULL_HANDLE) {
+            vkDestroyFence(device, render_fence, nullptr);
+        }
+        if (render_finished != VK_NULL_HANDLE) {
+            vkDestroySemaphore(device, render_finished, nullptr);
+        }
+        if (image_available != VK_NULL_HANDLE) {
+            vkDestroySemaphore(device, image_available, nullptr);
+        }
+        for (VkFramebuffer framebuffer : framebuffers) {
+            vkDestroyFramebuffer(device, framebuffer, nullptr);
+        }
+        if (command_pool != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(device, command_pool, nullptr);
+        }
+        if (render_pass != VK_NULL_HANDLE) {
+            vkDestroyRenderPass(device, render_pass, nullptr);
+        }
+        for (VkImageView view : image_views) {
+            vkDestroyImageView(device, view, nullptr);
+        }
+    };
+
+    std::uint32_t image_count = 0;
+    result = vkGetSwapchainImagesKHR(device, swapchain, &image_count, nullptr);
+    if (result != VK_SUCCESS || image_count == 0) {
+        cleanup();
+        return result == VK_SUCCESS ? VK_ERROR_INITIALIZATION_FAILED : result;
+    }
+    images.resize(image_count);
+    result = vkGetSwapchainImagesKHR(
+        device, swapchain, &image_count, images.data());
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+    images.resize(image_count);
+
+    image_views.reserve(image_count);
+    framebuffers.reserve(image_count);
+    for (VkImage image : images) {
+        VkImageViewCreateInfo view_info{};
+        view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        view_info.image = image;
+        view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view_info.format = format;
+        view_info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        view_info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        view_info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        view_info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+        view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        view_info.subresourceRange.baseMipLevel = 0;
+        view_info.subresourceRange.levelCount = 1;
+        view_info.subresourceRange.baseArrayLayer = 0;
+        view_info.subresourceRange.layerCount = 1;
+        VkImageView view = VK_NULL_HANDLE;
+        result = vkCreateImageView(device, &view_info, nullptr, &view);
+        if (result != VK_SUCCESS) {
+            cleanup();
+            return result;
+        }
+        image_views.push_back(view);
+    }
+
+    VkAttachmentDescription attachment{};
+    attachment.format = format;
+    attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+    VkAttachmentReference color_reference{};
+    color_reference.attachment = 0;
+    color_reference.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &color_reference;
+
+    VkSubpassDependency dependency{};
+    dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
+    dependency.dstSubpass = 0;
+    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+
+    VkRenderPassCreateInfo render_pass_info{};
+    render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    render_pass_info.attachmentCount = 1;
+    render_pass_info.pAttachments = &attachment;
+    render_pass_info.subpassCount = 1;
+    render_pass_info.pSubpasses = &subpass;
+    render_pass_info.dependencyCount = 1;
+    render_pass_info.pDependencies = &dependency;
+    result = vkCreateRenderPass(
+        device, &render_pass_info, nullptr, &render_pass);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    for (VkImageView view : image_views) {
+        VkFramebufferCreateInfo framebuffer_info{};
+        framebuffer_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        framebuffer_info.renderPass = render_pass;
+        framebuffer_info.attachmentCount = 1;
+        framebuffer_info.pAttachments = &view;
+        framebuffer_info.width = extent.width;
+        framebuffer_info.height = extent.height;
+        framebuffer_info.layers = 1;
+        VkFramebuffer framebuffer = VK_NULL_HANDLE;
+        result = vkCreateFramebuffer(
+            device, &framebuffer_info, nullptr, &framebuffer);
+        if (result != VK_SUCCESS) {
+            cleanup();
+            return result;
+        }
+        framebuffers.push_back(framebuffer);
+    }
+
+    VkCommandPoolCreateInfo pool_info{};
+    pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    pool_info.queueFamilyIndex = graphics_queue_family;
+    result = vkCreateCommandPool(device, &pool_info, nullptr, &command_pool);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    VkCommandBufferAllocateInfo command_info{};
+    command_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    command_info.commandPool = command_pool;
+    command_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    command_info.commandBufferCount = 1;
+    result = vkAllocateCommandBuffers(
+        device, &command_info, &command_buffer);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    VkSemaphoreCreateInfo semaphore_info{};
+    semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    result = vkCreateSemaphore(
+        device, &semaphore_info, nullptr, &image_available);
+    if (result == VK_SUCCESS) {
+        result = vkCreateSemaphore(
+            device, &semaphore_info, nullptr, &render_finished);
+    }
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    VkFenceCreateInfo fence_info{};
+    fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    result = vkCreateFence(device, &fence_info, nullptr, &render_fence);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    std::uint32_t image_index = 0;
+    result = vkAcquireNextImageKHR(
+        device, swapchain, UINT64_MAX, image_available,
+        VK_NULL_HANDLE, &image_index);
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        cleanup();
+        return result;
+    }
+
+    VkCommandBufferBeginInfo begin_info{};
+    begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    result = vkBeginCommandBuffer(command_buffer, &begin_info);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    VkClearValue clear_value{};
+    clear_value.color.float32[0] = 0.04f;
+    clear_value.color.float32[1] = 0.08f;
+    clear_value.color.float32[2] = 0.14f;
+    clear_value.color.float32[3] = 1.0f;
+    VkRenderPassBeginInfo render_begin{};
+    render_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    render_begin.renderPass = render_pass;
+    render_begin.framebuffer = framebuffers[image_index];
+    render_begin.renderArea.extent = extent;
+    render_begin.clearValueCount = 1;
+    render_begin.pClearValues = &clear_value;
+    vkCmdBeginRenderPass(
+        command_buffer, &render_begin, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdEndRenderPass(command_buffer);
+
+    result = vkEndCommandBuffer(command_buffer);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    const VkPipelineStageFlags wait_stage =
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkSubmitInfo submit_info{};
+    submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submit_info.waitSemaphoreCount = 1;
+    submit_info.pWaitSemaphores = &image_available;
+    submit_info.pWaitDstStageMask = &wait_stage;
+    submit_info.commandBufferCount = 1;
+    submit_info.pCommandBuffers = &command_buffer;
+    submit_info.signalSemaphoreCount = 1;
+    submit_info.pSignalSemaphores = &render_finished;
+    result = vkQueueSubmit(
+        graphics_queue, 1, &submit_info, render_fence);
+    if (result != VK_SUCCESS) {
+        cleanup();
+        return result;
+    }
+
+    VkPresentInfoKHR present_info{};
+    present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    present_info.waitSemaphoreCount = 1;
+    present_info.pWaitSemaphores = &render_finished;
+    present_info.swapchainCount = 1;
+    present_info.pSwapchains = &swapchain;
+    present_info.pImageIndices = &image_index;
+    result = vkQueuePresentKHR(present_queue, &present_info);
+    cleanup();
+    return result;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_org_nfs2_probe_MainActivity_nativeTarget(JNIEnv* env, jclass) {
     return env->NewStringUTF(nfs2_android_probe_target());
@@ -659,6 +912,20 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                                     swapchain_image_count,
                                     static_cast<int>(swapchain_result));
                                 report += images_line;
+                                if (swapchain_result == VK_SUCCESS &&
+                                    swapchain_image_count > 0) {
+                                    const VkResult frame_result =
+                                        present_clear_color_frame(
+                                            logical_device, graphics_queue,
+                                            present_queue, graphics_queue_index,
+                                            swapchain, selected_format.format,
+                                            swapchain_extent);
+                                    char frame_line[112]{};
+                                    std::snprintf(frame_line, sizeof(frame_line),
+                                        "  Clear-color frame present: %d\n",
+                                        static_cast<int>(frame_result));
+                                    report += frame_line;
+                                }
                                 vkDestroySwapchainKHR(
                                     logical_device, swapchain, nullptr);
                             }
