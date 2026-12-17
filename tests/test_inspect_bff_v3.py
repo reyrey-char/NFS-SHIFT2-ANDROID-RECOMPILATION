@@ -1,4 +1,4 @@
-import json, struct, sys, tempfile, unittest
+import json, struct, sys, tempfile, unittest, zlib
 from pathlib import Path
 from scripts.inspect_bff_v3 import BFFError, inspect_bytes, main
 
@@ -17,9 +17,9 @@ def fixture(name="cars/test.dds", compression=2):
     data[0x12D] = 0
     struct.pack_into("<Q", data, 0x138, payload)
     struct.pack_into("<I", data, 0x140, 4)
-    struct.pack_into("<I", data, 0x144, 8)
+    struct.pack_into("<I", data, 0x144, 4 if compression == 0 else 8)
     data[0x150] = compression
-    struct.pack_into("<I", data, 0x152, 0x12345678)
+    struct.pack_into("<I", data, 0x152, (~zlib.crc32(b"DATA")) & 0xFFFFFFFF)
     data[0x156:0x15A] = bytes((0x64, 0x64, 0x73, 0))
     struct.pack_into("<Q", data, names_base, names_base + 0x10)
     data[names_base + 0x10] = len(encoded)

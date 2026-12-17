@@ -50,7 +50,7 @@ For the observed little-endian v3 archive variant, use `scripts/inspect_bff_v3.p
 python3 scripts/inspect_bff_v3.py "/path/to/archive.bff" --output archive-report.json
 ```
 
-Use `scripts/extract_bff_entry.py` only when a specific raw XMem entry is needed for offline decoder validation. It copies the stored compressed entry bytes; it does not decode them or verify the decoded output. The current v3 parser has been checked against seven supplied archives; see [the static inventory report](game-build-notes/shift2u-static-inventory.md).
+Use `scripts/extract_bff_entry.py` for either a type-0 stored entry or a type-2 XMem entry. Stored entries are copied as their decoded payload after the declared sizes and complemented stored CRC32 are verified. XMem entries are copied as raw compressed bytes after the same stored-CRC check; they are not decompressed. Type-1 zlib and type-3 Oodle extraction remain unsupported until representative samples are validated. The current v3 parser has been checked against seven supplied archives; see [the static inventory report](game-build-notes/shift2u-static-inventory.md).
 
 ## Limitations
 

@@ -29,6 +29,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add a conservative signature-only BFF inventory tool based on the public Shift-family QuickBMS script; do not infer platform or endianness from the signature alone.
 - [x] Record metadata-only reconnaissance for seven supplied BFF archives (AUDIOMOVIES, AC_Cobra_427, Alpental, MenuSetup, MenuTextures, Menu_Background, Shaders).
 - [x] Parse and bounds-check version-3 BFF index/name metadata against all seven supplied archives; retain metadata-only JSON output.
+- [x] Extract type-0 stored entries and raw type-2 XMem entries with complemented stored-CRC verification and size checks; zlib/Oodle decoding remains pending.
 - [x] Extract and inspect TYPE=2 payloads from AC Cobra and Alpental, including 33-block Alpental SGB and 42-block Cobra 427 FSB entries; verify exact declared output totals and five trailing zero bytes directly from both extracted payloads (decompression and byte-for-byte reference comparison now pass for these two entries).
 - [x] Validate the v3 metadata parser against seven user-supplied PC archives; all indexes/names/bounds pass and no payload ranges overlap.
 - [x] Validate stored XMem framing and complemented BFF CRC metadata across all 4,120 XMem entries in those seven archives: 6,391 blocks, exact declared output totals, one five-zero-byte extended suffix per entry, and zero stored-CRC mismatches. This is not a decompression result.

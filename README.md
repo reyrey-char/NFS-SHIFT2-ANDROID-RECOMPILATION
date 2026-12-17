@@ -34,7 +34,7 @@ The PC asset ecosystem is also a practical advantage for offline inspection: sev
 - `scripts/inspect_pe.py` — local metadata-only PE executable/import inventory tool.
 - `scripts/inspect_bff.py` — conservative BFF signature inventory.
 - `scripts/inspect_bff_v3.py` — bounds-checked metadata parser for the observed v3 archive variant.
-- `scripts/extract_bff_entry.py` — extracts one raw XMem payload for offline validation; does not decompress.
+- `scripts/extract_bff_entry.py` — extracts type-0 stored entries with size/CRC verification or raw type-2 XMem payloads with stored-CRC verification; does not decompress XMem.
 - `tools/xmemlzx/` — offline chunk-aware XMem/LZX validator (MIT decoder dependency; no game assets included).
 - `src/` — future original project code and compatibility components.
 - `tests/` — synthetic PE parser tests and future tests for project-owned code.

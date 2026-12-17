@@ -59,7 +59,8 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 ### D. Assets, audio, and input
 - [x] Validate seven supplied PC BFF archives as the observed v3 little-endian metadata variant; check 4,120 XMem entries, 6,391 blocks, declared sizes, and stored CRCs.
 - [x] Build reproducible metadata-only BFF inventory and raw-entry extraction tools.
-- [ ] Inventory the complete installation and check for additional archive variants.
+- [x] Extract type-0 stored entries and raw type-2 XMem entries with complemented stored-CRC and size checks.
+- [ ] Implement and validate type-1 zlib/type-3 Oodle decoding and inventory the complete installation for additional archive variants.
 - [ ] Select Android audio output and adapt/replace FMOD-dependent systems.
 - [ ] Map controller input through Android gamepad APIs.
 - [ ] Design optional touch controls and UI scaling.
