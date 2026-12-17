@@ -1,0 +1,45 @@
+name: Independent libmspack XMem cross-check build
+on:
+  push:
+    branches:
+      - verify/libmspack-xmem-crosscheck
+    paths:
+      - .github/workflows/libmspack-xmem-crosscheck.yml
+      - tools/xmemlzx/reference/libmspack_chunked.c
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned libmspack source
+        run: |
+          git clone https://github.com/kyz/libmspack.git /tmp/libmspack
+          git -C /tmp/libmspack checkout 4df0e3d2ba6557ff54574a7182888f8546815315
+      - name: Build independent chunk-reset decoder
+        run: |
+          cc -std=c99 -O2 -Wall -Wextra -Werror \
+            -D_FILE_OFFSET_BITS=64 -D_POSIX_C_SOURCE=200809L \
+            -I/tmp/libmspack/libmspack/mspack \
+            tools/xmemlzx/reference/libmspack_chunked.c \
+            /tmp/libmspack/libmspack/mspack/lzxd.c \
+            -o /tmp/libmspack-xmem-reference
+          /tmp/libmspack-xmem-reference 2>&1 | grep -q '^usage:'
+        shell: bash
+      - name: Package tool and license notice
+        run: |
+          mkdir -p /tmp/reference-tool
+          cp /tmp/libmspack-xmem-reference /tmp/reference-tool/
+          cp /tmp/libmspack/libmspack/COPYING.LIB /tmp/reference-tool/LGPL-2.1.txt
+          printf '%s\n' \
+            'Built from kyz/libmspack commit 4df0e3d2ba6557ff54574a7182888f8546815315.' \
+            'The executable is a temporary local-validation aid; no game data is included.' \
+            > /tmp/reference-tool/NOTICE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libmspack-xmem-reference-tool
+          path: /tmp/reference-tool/
+          retention-days: 7
