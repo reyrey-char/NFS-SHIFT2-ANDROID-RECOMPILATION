@@ -50,13 +50,14 @@ Decode a locally extracted BFF entry (keep game data outside Git):
 ```
 
 The CRC values in the examples (`6529a98d` for Cobra and `cbcbbd42` for
-Alpental) are confirmed values stored in the supplied BFF index metadata:
-`audio\\cars\\cobra_427.fsb` and `tracks\\alpental\\alpental.sgb`.
-Their checksum scope is still unverified: the inventory proves the index
-records the values, but does not prove whether they cover decoded output,
-compressed bytes, or another representation. Treat them as BFF index CRC
-values and candidate decoded-output checksums, not as independent
-reference-output proof, until a known-good decompressor output matches. The declared output sizes are `1371328` bytes for
+Alpental) are the BFF index CRCs. For these BFF v3 entries, the stored value is
+the bitwise complement of IEEE CRC32 over the compressed bytes as stored in
+the archive (`^crc32.ChecksumIEEE(input)`). This is verified against both
+recovered samples: Cobra's compressed-stream CRC32 is `9ad65672` and its
+complement is `6529a98d`; Alpental's is `343442bd` and its complement is
+`cbcbbd42`. Accordingly, `-expected-crc32` validates the stored compressed
+input, while `output_crc32` reports the decoded output checksum separately.
+The declared output sizes are `1371328` bytes for
 Cobra and `1061564` bytes for Alpental.
 
 CI also smoke-tests the built executable with valid flags and a deliberately

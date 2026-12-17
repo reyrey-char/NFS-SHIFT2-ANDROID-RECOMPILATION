@@ -21,6 +21,10 @@ type xmemBlock struct {
 	Extended   bool
 }
 
+func bffStoredCRC32(data []byte) uint32 {
+	return ^crc32.ChecksumIEEE(data)
+}
+
 // parseXMemBlocks parses raw XMem framing. Extended blocks carry a five-byte
 // suffix after their compressed payload; it is skipped, never decoded.
 func parseXMemBlocks(data []byte) ([]xmemBlock, error) {
@@ -198,6 +202,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	actualCRC := hash.Sum32()
+	storedCRC := bffStoredCRC32(input)
 	fmt.Fprintf(stdout, "decoder=go-lzx-chunkdecoder\n")
 	fmt.Fprintf(stdout, "window_bits=%d\n", *windowBits)
 	fmt.Fprintf(stdout, "xmem_blocks=%d\n", len(blocks))
@@ -210,10 +215,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "declared_output_size=%d\n", declaredTotal)
 	fmt.Fprintf(stdout, "actual_output_size=%d\n", actualTotal)
 	fmt.Fprintf(stdout, "output_crc32=%08x\n", actualCRC)
+	fmt.Fprintf(stdout, "stored_crc32=%08x\n", storedCRC)
 	if *expectedCRC != "" {
-		match := uint64(actualCRC) == expectedCRCValue
+		match := uint64(storedCRC) == expectedCRCValue
 		fmt.Fprintf(stdout, "expected_crc32=%08x\n", uint32(expectedCRCValue))
-		fmt.Fprintf(stdout, "crc_match=%t\n", match)
+		fmt.Fprintf(stdout, "stored_crc32_match=%t\n", match)
 		if !match {
 			return 1
 		}

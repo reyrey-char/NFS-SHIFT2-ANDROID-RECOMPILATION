@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"hash/crc32"
 	"testing"
 
 	lzx "github.com/kentalee/go-lzx"
@@ -167,4 +168,14 @@ func encodeExtendedXMemBlock(payload []byte, outputSize int) []byte {
 	out := []byte{0xff, byte(outputSize >> 8), byte(outputSize), byte(len(payload) >> 8), byte(len(payload))}
 	out = append(out, payload...)
 	return append(out, 0, 0, 0, 0, 0)
+}
+
+func TestBFFStoredCRC32UsesComplementedIEEEChecksum(t *testing.T) {
+	const input = "123456789"
+	if got, want := bffStoredCRC32([]byte(input)), uint32(0x340bc6d9); got != want {
+		t.Fatalf("bffStoredCRC32(%q) = %08x, want %08x", input, got, want)
+	}
+	if got := crc32.ChecksumIEEE([]byte(input)); got != 0xcbf43926 {
+		t.Fatalf("test vector IEEE CRC32 = %08x, want cbf43926", got)
+	}
 }
