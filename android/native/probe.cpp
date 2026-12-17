@@ -616,69 +616,42 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                             swapchain_info.imageArrayLayers = 1;
                             swapchain_info.imageUsage =
                                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+                            std::uint32_t family_indices[] = {
+                                graphics_queue_index, present_queue_index
+                            };
                             if (graphics_queue_index != present_queue_index) {
                                 swapchain_info.imageSharingMode =
                                     VK_SHARING_MODE_CONCURRENT;
                                 swapchain_info.queueFamilyIndexCount = 2;
-                                const std::uint32_t family_indices[] = {
-                                    graphics_queue_index, present_queue_index
-                                };
                                 swapchain_info.pQueueFamilyIndices = family_indices;
-                                VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-                                VkResult swapchain_result = vkCreateSwapchainKHR(
-                                    logical_device, &swapchain_info, nullptr,
-                                    &swapchain);
-                                char swapchain_line[160]{};
-                                std::snprintf(swapchain_line,
-                                    sizeof(swapchain_line),
-                                    "  Swapchain creation: %d (%u x %u)\n",
-                                    static_cast<int>(swapchain_result),
-                                    swapchain_extent.width,
-                                    swapchain_extent.height);
-                                report += swapchain_line;
-                                if (swapchain_result == VK_SUCCESS) {
-                                    std::uint32_t swapchain_image_count = 0;
-                                    swapchain_result = vkGetSwapchainImagesKHR(
-                                        logical_device, swapchain,
-                                        &swapchain_image_count, nullptr);
-                                    char images_line[112]{};
-                                    std::snprintf(images_line, sizeof(images_line),
-                                        "  Swapchain images: %u (query result %d)\n",
-                                        swapchain_image_count,
-                                        static_cast<int>(swapchain_result));
-                                    report += images_line;
-                                    vkDestroySwapchainKHR(
-                                        logical_device, swapchain, nullptr);
-                                }
                             } else {
                                 swapchain_info.imageSharingMode =
                                     VK_SHARING_MODE_EXCLUSIVE;
-                                VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-                                VkResult swapchain_result = vkCreateSwapchainKHR(
-                                    logical_device, &swapchain_info, nullptr,
-                                    &swapchain);
-                                char swapchain_line[160]{};
-                                std::snprintf(swapchain_line,
-                                    sizeof(swapchain_line),
-                                    "  Swapchain creation: %d (%u x %u)\n",
-                                    static_cast<int>(swapchain_result),
-                                    swapchain_extent.width,
-                                    swapchain_extent.height);
-                                report += swapchain_line;
-                                if (swapchain_result == VK_SUCCESS) {
-                                    std::uint32_t swapchain_image_count = 0;
-                                    swapchain_result = vkGetSwapchainImagesKHR(
-                                        logical_device, swapchain,
-                                        &swapchain_image_count, nullptr);
-                                    char images_line[112]{};
-                                    std::snprintf(images_line, sizeof(images_line),
-                                        "  Swapchain images: %u (query result %d)\n",
-                                        swapchain_image_count,
-                                        static_cast<int>(swapchain_result));
-                                    report += images_line;
-                                    vkDestroySwapchainKHR(
-                                        logical_device, swapchain, nullptr);
-                                }
+                            }
+
+                            VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+                            VkResult swapchain_result = vkCreateSwapchainKHR(
+                                logical_device, &swapchain_info, nullptr,
+                                &swapchain);
+                            char swapchain_line[160]{};
+                            std::snprintf(swapchain_line, sizeof(swapchain_line),
+                                "  Swapchain creation: %d (%u x %u)\n",
+                                static_cast<int>(swapchain_result),
+                                swapchain_extent.width, swapchain_extent.height);
+                            report += swapchain_line;
+                            if (swapchain_result == VK_SUCCESS) {
+                                std::uint32_t swapchain_image_count = 0;
+                                swapchain_result = vkGetSwapchainImagesKHR(
+                                    logical_device, swapchain,
+                                    &swapchain_image_count, nullptr);
+                                char images_line[112]{};
+                                std::snprintf(images_line, sizeof(images_line),
+                                    "  Swapchain images: %u (query result %d)\n",
+                                    swapchain_image_count,
+                                    static_cast<int>(swapchain_result));
+                                report += images_line;
+                                vkDestroySwapchainKHR(
+                                    logical_device, swapchain, nullptr);
                             }
                         }
                         vkDestroyDevice(logical_device, nullptr);
