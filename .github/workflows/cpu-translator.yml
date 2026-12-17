@@ -1,0 +1,46 @@
+name: CPU translation prototype
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "android/native/x86_tiny_translator.*"
+      - "tests/cpu-translator/**"
+      - ".github/workflows/cpu-translator.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "android/native/x86_tiny_translator.*"
+      - "tests/cpu-translator/**"
+      - ".github/workflows/cpu-translator.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: cpu-translator-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Test x86-32 to AArch64 translator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source snapshot (SHA-256 Git repository compatible)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            | tar -xz --strip-components=1
+      - name: Configure translator tests
+        run: cmake -S tests/cpu-translator -B build/cpu-translator -DCMAKE_BUILD_TYPE=Release
+      - name: Build translator tests
+        run: cmake --build build/cpu-translator --parallel 2
+      - name: Run translator tests
+        run: ctest --test-dir build/cpu-translator --output-on-failure

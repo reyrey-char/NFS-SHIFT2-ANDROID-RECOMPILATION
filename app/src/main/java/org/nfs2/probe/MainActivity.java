@@ -18,6 +18,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static native String nativeTarget();
     private static native String nativeVulkanReport();
+    private static native String nativeCpuTranslationReport();
     private static native String nativeSurfaceReport(Surface surface);
 
     private TextView surfaceDetails;
@@ -42,6 +43,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         details.setText(
                 "Native library: loaded\n" +
                 "Target: " + nativeTarget() + "\n\n" +
+                "CPU translation proof:\n" + nativeCpuTranslationReport() + "\n\n" +
                 nativeVulkanReport() + "\n\n" +
                 "Diagnostic only: Vulkan surface/swapchain probe; no game code, assets, or game renderer is included.");
         details.setTextSize(15);

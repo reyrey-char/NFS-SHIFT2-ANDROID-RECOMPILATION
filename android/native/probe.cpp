@@ -1,6 +1,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cerrno>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include "x86_tiny_translator.h"
 #include <string>
 #include <vector>
 
@@ -16,7 +21,7 @@ static_assert(sizeof(void*) == 8, "Expected a 64-bit Android target.");
 
 extern "C" __attribute__((visibility("default")))
 std::uint32_t nfs2_android_probe_version() {
-    return 3;
+    return 4;
 }
 
 static bool has_instance_extension(const char* wanted) {
@@ -945,5 +950,80 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
     vkDestroySurfaceKHR(instance, surface, nullptr);
     vkDestroyInstance(instance, nullptr);
     ANativeWindow_release(window);
+    return env->NewStringUTF(report.c_str());
+}
+
+
+static std::string cpu_translation_report() {
+#if defined(__aarch64__)
+    constexpr std::uint8_t x86_sample[] = {
+        0xB8, 40, 0, 0, 0,
+        0x05, 2, 0, 0, 0,
+        0x2D, 1, 0, 0, 0,
+        0x35, 0xAA, 0xAA, 0xAA, 0xAA,
+        0xC3,
+    };
+    const std::uint32_t expected = 0xAAAAAA83U;
+    const auto translated = nfs2::cpu::translate_x86_32(
+        x86_sample, sizeof(x86_sample));
+    if (!translated.ok()) {
+        return std::string("x86→AArch64 translation failed: ") +
+            nfs2::cpu::translate_error_name(translated.error);
+    }
+
+    const std::size_t code_size =
+        translated.aarch64_words.size() * sizeof(std::uint32_t);
+    const long page_size_value = sysconf(_SC_PAGESIZE);
+    if (page_size_value <= 0) {
+        return "CPU translation: unable to query the system page size.";
+    }
+    const std::size_t page_size = static_cast<std::size_t>(page_size_value);
+    const std::size_t allocation_size =
+        ((code_size + page_size - 1U) / page_size) * page_size;
+    void* memory = mmap(nullptr, allocation_size, PROT_READ | PROT_WRITE,
+                        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (memory == MAP_FAILED) {
+        const int error = errno;
+        char message[192]{};
+        std::snprintf(message, sizeof(message),
+            "CPU translation: mmap(RW) failed: %s", std::strerror(error));
+        return message;
+    }
+
+    std::memcpy(memory, translated.aarch64_words.data(), code_size);
+    auto* code_begin = static_cast<char*>(memory);
+    __builtin___clear_cache(code_begin, code_begin + code_size);
+    if (mprotect(memory, allocation_size, PROT_READ | PROT_EXEC) != 0) {
+        const int error = errno;
+        munmap(memory, allocation_size);
+        char message[192]{};
+        std::snprintf(message, sizeof(message),
+            "CPU translation: mprotect(RX) failed: %s", std::strerror(error));
+        return message;
+    }
+
+    using GeneratedFunction = std::uint32_t (*)();
+    const auto function = reinterpret_cast<GeneratedFunction>(memory);
+    const std::uint32_t actual = function();
+    const int unmap_result = munmap(memory, allocation_size);
+
+    char report[256]{};
+    std::snprintf(report, sizeof(report),
+        "Tiny x86-32→AArch64 subset: translated %zu bytes to %zu bytes.\n"
+        "Generated-code result: 0x%08X (expected 0x%08X) — %s.\n"
+        "Executable memory policy: RW → RX (no RWX mapping).%s",
+        sizeof(x86_sample), code_size, actual, expected,
+        actual == expected ? "PASS" : "FAIL",
+        unmap_result == 0 ? "" : "\nWarning: munmap failed.");
+    return report;
+#else
+    return "CPU translation execution requires the Android ARM64 ABI.";
+#endif
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_nfs2_probe_MainActivity_nativeCpuTranslationReport(
+        JNIEnv* env, jclass) {
+    const std::string report = cpu_translation_report();
     return env->NewStringUTF(report.c_str());
 }

@@ -30,10 +30,13 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [x] Trace the static activation handoff and identify the zero-fill runtime-state region consumed by the main EXE's transform stub.
 - [ ] Establish the exact authorized PC runtime/build and document post-initialization module/API behavior at a high level; do not bypass activation or store secrets/decrypted commercial code.
 - [ ] Analyze the recovered game code's control flow, x87/SSE use, exception behavior, and indirect branches.
-- [ ] Evaluate x86-to-ARM64 translation/recompilation on a representative code sample.
+- [x] Implement a bounded x86-32 → AArch64 translator proof of concept for MOV/ADD/SUB/XOR immediate operations and RET; host unit tests verify exact AArch64 instruction words.
+- [ ] Verify generated-code execution on physical Android ARM64 hardware; the diagnostic APK now runs a harmless fixed sample.
+- [ ] Evaluate production x86-to-ARM64 translation/recompilation on an authorized representative game-code sample.
 - [ ] Audit x87/SSE, exception, callback, indirect-branch, and multithreading requirements.
 - [ ] Define Windows API compatibility or subsystem replacement strategy.
-- [ ] Prove a harmless translated test module can compile, link, and execute on Android ARM64.
+- [x] Integrate a tiny translated-code smoke test into the Android ARM64 diagnostic app; CI builds and packages the app, but device execution is still pending.
+- [ ] Verify the smoke-test result on a physical Android ARM64 device.
 
 ### B. Windows runtime and middleware
 - [ ] Inventory Win32 APIs imported and dynamically resolved.

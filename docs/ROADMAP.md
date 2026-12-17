@@ -53,7 +53,9 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [ ] Identify game configuration, save-data, and user-data paths.
 
 ## Phase 2 — CPU and Windows runtime feasibility
-- [ ] Evaluate x86-to-ARM64 static translation/recompilation candidates against the actual PE executable.
+- [x] Implement a bounded straight-line x86-32 → AArch64 translator proof of concept for MOV/ADD/SUB/XOR immediate operations and RET, with host unit tests.
+- [ ] Verify generated AArch64 code execution on a physical Android ARM64 device; the diagnostic APK now runs a harmless startup sample.
+- [ ] Evaluate production x86-to-ARM64 static translation/recompilation candidates against authorized, representative game code.
 - [ ] Determine support for x87/SSE instructions, exceptions, self-modifying code, indirect branches, callbacks, and multithreading.
 - [ ] Inventory Win32 APIs actually imported or dynamically resolved by the game.
 - [ ] Decide which APIs need an Android/Bionic compatibility shim and which engine systems should be replaced.
@@ -73,7 +75,8 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add a native Vulkan loader/instance/device diagnostic probe, including Android surface and swapchain extension discovery.
 - [x] Add Android `SurfaceView` / `ANativeWindow` probing, create/destroy `VkSurfaceKHR`, enumerate surface formats/present modes, recommend a configuration, create a logical device, and create/query/destroy a swapchain (NDK CI passed on commit 9f7276b1).
 - [x] Install and run the diagnostic APK on a physical Android device (Mali-G615 MC6; Vulkan API 1.3.247).
-- [ ] Prove a minimal CPU translation/runtime test can compile and execute on Android ARM64.
+- [x] Integrate the tiny x86→AArch64 translation smoke test into the ARM64 diagnostic APK; CI compile/package is not device-execution proof.
+- [ ] Confirm the generated-code result on physical Android ARM64 hardware.
 - [x] Create a logical device/swapchain and submit/present a clear-color test frame in the diagnostic probe.
 - [x] Rebuild Vulkan presentation resources after surface-size changes, surface recreation, and Activity resume (implementation complete; physical-device verification pending).
 - [x] Validate one clear-color frame presentation on physical Android hardware (`vkQueuePresentKHR` returned `VK_SUCCESS`).
