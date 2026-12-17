@@ -25,13 +25,14 @@ passes the entire stream to `XMemDecompress` and appends 16 zero bytes only at
 the end of the whole stream. The per-sub-block zeroing rule must not be applied
 to raw BFF XMem entries.
 
-go-lzx also appends two virtual zero bytes after every supplied chunk. A source
-audit narrows the practical concern for these samples: Huffman lookahead and
-ordinary block fields request at most 16 bits per refill; the only 32-bit read
-is the optional Intel file-size field at stream start. Both supplied samples
-have that marker clear, so the two actual lookahead bytes cover a final 16-bit
-refill. The virtual padding remains a theoretical difference in the API, not a
-reason to fork the dependency without evidence that it is consumed.
+go-lzx also appends two virtual zero bytes after every supplied chunk. The
+source audit supports the two-byte real lookahead allowance for the configured
+17-bit window: Huffman lookahead is at most 16 bits, match-offset extra bits
+are at most 15 bits, and the 3-bit block type plus 24-bit block length needs
+only one additional 16-bit refill after the first word. The only 32-bit read
+is the optional Intel file-size field at stream start; both supplied samples
+have its marker clear. This is a source-level bound, not proof of actual byte
+consumption, so real decoded-output validation remains required.
 
 Build and test:
 
