@@ -2,7 +2,7 @@
 
 An experimental research project to investigate a native Android port of **Need for Speed: Shift 2 Unleashed (PC)**.
 
-> **Status: Android ARM64 diagnostic APK and Vulkan clear-color presentation verified on physical Mali-G615 MC6 hardware.** This is a platform milestone only; the PC game executable and assets have not yet been analyzed, and there is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build. The PC game executable and assets have not yet been analyzed in this project. There is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
+> **Status: Android ARM64 diagnostic APK and Vulkan clear-color presentation verified on physical Mali-G615 MC6 hardware.** This is a platform milestone only; the PC game executable and assets have not yet been analyzed, and there is no x86-to-ARM64 game translation pipeline, Windows compatibility runtime, Direct3D 9 renderer port, or playable build.
 
 ## Goal
 
