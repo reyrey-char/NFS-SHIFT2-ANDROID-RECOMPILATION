@@ -50,7 +50,7 @@ For the observed little-endian v3 archive variant, use `scripts/inspect_bff_v3.p
 python3 scripts/inspect_bff_v3.py "/path/to/archive.bff" --output archive-report.json
 ```
 
-Use `scripts/extract_bff_entry.py` for either a type-0 stored entry or a type-2 XMem entry. Stored entries are copied as their decoded payload after the declared sizes and complemented stored CRC32 are verified. XMem entries are copied as raw compressed bytes after the same stored-CRC check; they are not decompressed. Type-1 zlib and type-3 Oodle extraction remain unsupported until representative samples are validated. The current v3 parser has been checked against seven supplied archives; see [the static inventory report](game-build-notes/shift2u-static-inventory.md).
+Use `scripts/extract_bff_entry.py` for either a type-0 stored entry or a type-2 XMem entry. Stored entries are copied as their decoded payload after the declared sizes and complemented stored CRC32 are verified. XMem entries are copied as raw compressed bytes after the same stored-CRC check; they are not decompressed by this script. The separate Go XMem decoder has now been byte-compared with an independent reference across all 4,120 type-2 entries in the seven supplied BFF archives. Type-1 zlib and type-3 Oodle extraction remain unsupported until representative samples are validated. The current v3 parser has been checked against seven supplied archives; see [the static inventory report](game-build-notes/shift2u-static-inventory.md).
 
 ## Limitations
 
@@ -58,7 +58,7 @@ Use `scripts/extract_bff_entry.py` for either a type-0 stored entry or a type-2 
 - Actual dynamically loaded DLL targets, packed code, and runtime-loaded middleware are not yet inventoried. Imports of APIs such as `LoadLibrary`, `LoadLibraryEx`, `GetProcAddress`, and `LdrLoadDll` are reported only as static hints; they do not identify the DLL names resolved at runtime. TLS directory metadata and static TLS callback RVAs are inventoried, but callback code is not disassembled or executed. Export names/ordinals and base-relocation block/type counts are inventoried, but relocation targets are not resolved. Delay-load descriptors using both RVA-based and legacy VA-based fields are recognized, but unusual or malformed descriptors may be rejected.
 - An import list does not prove that every imported API is exercised during gameplay.
 - The parser is defensive but should not be treated as a security boundary for hostile files.
-- The BFF tool does not validate archive indexes, entry offsets, compression, checksums, or asset payloads; it does not unpack archives or extract game content.
+- `inspect_bff.py` remains signature-only; `inspect_bff_v3.py` validates metadata bounds and payload layout but does not decompress assets. `extract_bff_entry.py` extracts type-0 stored and raw type-2 XMem entries with size/CRC checks. Type-1 zlib/type-3 Oodle decoding and non-v3 archive variants remain unsupported.
 
 ## Tests
 

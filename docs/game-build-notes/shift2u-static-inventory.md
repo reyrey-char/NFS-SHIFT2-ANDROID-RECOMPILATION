@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-17  
 **Target:** NFS Shift 2 PC source → Android ARM64  
-**Scope:** metadata-only PE inspection and BFF/XMem framing validation. No game code was executed; no proprietary binary or asset is included in this repository commit.
+**Scope:** metadata-only PE inspection, BFF metadata/framing checks, and byte-for-byte XMem decoder comparison. No game code was executed; no proprietary binary, compressed payload, or decoded asset is included in this repository commit.
 
 ## Input identity
 
@@ -11,7 +11,7 @@
 | `SHIFT2U.exe` | 26,385,168 bytes | `64ac584c0e19e9d6460e72d6d4d29b1747955ea972954429a8a473a7111d2724` |
 | `NFSSHIFT2U_DLL.zip` | 4,843,358 bytes | `19040d6271113878cec18ddc15cad25493cfd79c7ce03dadd9a0d83514c14aea` |
 
-Inspection used GNU `objdump` 2.44 and a read-only PE reader. BFF/XMem checks used a local harness reproducing the repository's v3 metadata and XMem framing rules. Original files and decoded assets remain outside Git.
+Inspection used GNU `objdump` 2.44 and a read-only PE reader. BFF/XMem checks used the repository's v3 parser/Go decoder and a separate OpenAssetTools reference harness. Original files, reference binaries, and decoded assets remain outside Git.
 
 ## Main executable
 
@@ -117,7 +117,9 @@ All seven archives passed v3 metadata bounds/name/payload validation. No payload
 
 **Aggregate:** 4,120 XMem entries, 6,391 blocks, 128,780,457 declared output bytes, zero stored-CRC mismatches, and zero payload overlaps. Each XMem entry contains exactly one extended block; all 4,120 extended-block suffixes are five zero bytes.
 
-This is not a decompression claim. Independent byte-for-byte output comparison remains proven only for Cobra 427 FSB (42 blocks) and Alpental SGB (33 blocks).
+All 4,120 type-2 entries were decoded by the project Go ChunkDecoder and an independent OpenAssetTools LZX reference. Every output matched the BFF-declared size, every stored-input CRC matched its BFF index value, and the complete output byte arrays were identical. Total: 6,391 blocks and 128,780,457 decoded bytes, zero failures. This is validation of these seven supplied archives, not all possible BFF variants or game editions.
+
+Per-archive output digests are recorded in [the full comparison report](xmem-byte-comparison-all-entries.md). Each digest is computed in BFF entry-index order over the little-endian entry index, decoded length, and full decoded bytes for each XMem entry.
 
 ## Remaining blockers
 
@@ -126,7 +128,7 @@ This is not a decompression claim. Independent byte-for-byte output comparison r
 3. Analyze entry-point/control flow, x87/SSE, executable/writable sections, exception behavior, indirect branches, and threading.
 4. Evaluate x86-to-ARM64 translation/recompilation on representative code; no approach is selected or proven.
 5. Inventory exact PhysX ABI, FMOD subsystems/codecs, Bink usage, and D3D9 call surface.
-6. Extend independent byte-for-byte XMem/LZX verification beyond the two proven samples.
+6. Extend XMem validation to other BFF versions, flags, platforms, and game editions not represented by the seven supplied archives.
 7. Select an Android-compatible decoder/runtime integration path and test it on physical Android hardware.
 
 No installer, executable, DLL, BFF archive, XMem payload, decoded asset, or third-party decoder source is included in this repository.

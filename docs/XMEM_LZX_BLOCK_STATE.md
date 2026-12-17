@@ -1,12 +1,12 @@
 # XMem/LZX block-state investigation
 
-**Status:** seven real XMem entries across FSB, DDS, MEB, BML, and SGB payload types decode to their BFF-declared sizes with the pinned MIT `go-lzx` ChunkDecoder. All seven outputs are byte-for-byte identical to an independently built OpenAssetTools/Wine-derived LZX reference. The BFF index CRCs are separately verified as complemented CRC32 values over the stored compressed bytes. Broader archive coverage and Android runtime integration remain outstanding.
+**Status:** all 4,120 type-2 XMem entries across seven supplied BFF v3 archives decode with the pinned MIT go-lzx ChunkDecoder and compare byte-for-byte equal to an independently built OpenAssetTools LZX reference (6,391 blocks; 128,780,457 output bytes; zero failures). BFF index CRCs are separately verified as complemented CRC32 values over stored compressed bytes. Other archive variants and Android runtime integration remain outstanding.
 
 ## Executive finding
 
 The existing diagnostic harness preserves XMem compressed-payload read boundaries, but it still presents all payloads to libmspack as one continuous LZX bitstream. That is not equivalent to the per-XMem-block decoder lifecycle used by the NFS/Shift-family reference implementation inspected here.
 
-The earlier exact-size / apparent-wrong-CRC result came from comparing decoded-output CRCs with BFF index values that cover the compressed bytes stored in the archive. The BFF values are the bitwise complement of IEEE CRC32 over each complete stored XMem stream. The source-level lifecycle used by OpenAssetTools is confirmed, and go-lzx `ChunkDecoder` follows the same high-level boundary model. Seven real samples from two BFF archives decode to their declared sizes; a separate build of the OpenAssetTools LZX implementation produces outputs that compare byte-for-byte equal to the Go outputs. This validates the decoder for these seven samples, not every possible stream in the game archives.
+The earlier exact-size / apparent-wrong-CRC result came from comparing decoded-output CRCs with BFF index values that cover the compressed bytes stored in the archive. The BFF values are the bitwise complement of IEEE CRC32 over each complete stored XMem stream. The source-level lifecycle used by OpenAssetTools is confirmed, and go-lzx `ChunkDecoder` follows the same high-level boundary model. The full comparison now covers every type-2 entry in the seven supplied BFF archives. Each entry decoded to its declared size, the Go and OpenAssetTools outputs were byte-identical, and the stored-input CRC check passed. This validates these seven archives, not every possible game build or BFF variant.
 
 ## Evidence
 
@@ -49,7 +49,7 @@ The reference implementation was checked beyond its XMem wrapper:
 - `XMemDecompressContext::Process()` owns one `lzx_state` for the entry and calls `lzx_decompress()` once for each framed payload. It advances over the compressed payload and the five-byte extended suffix separately.
 - In go-lzx v1.0.0, `ChunkDecoder.beginChunk()` resets the reusable bitstream to the current input chunk. The `decodeState` and `blockStream` remain on the decoder, preserving the LZX history and active block reader between calls.
 
-These source details support the validator's chosen lifecycle: fresh bit-reader per XMem chunk, persistent LZX state across chunks. A separately compiled OpenAssetTools LZX reference was run locally against seven XMem entries from two BFF archives. The outputs compare byte-for-byte equal to the Go decoder outputs across FSB, DDS, MEB, BML, and SGB payload types. BFF TOC CRCs remain a separate checksum over the stored compressed entries, not the decoded output.
+These source details support the validator's chosen lifecycle: fresh bit-reader per XMem chunk, persistent LZX state across chunks. A separately compiled OpenAssetTools LZX reference was run locally against all 4,120 XMem entries in seven BFF archives. The outputs compare byte-for-byte equal to the Go decoder outputs across FSB, DDS, MEB, BML, and SGB payload types. BFF TOC CRCs remain a separate checksum over the stored compressed entries, not the decoded output.
 
 References:
 - [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
@@ -81,7 +81,7 @@ The module API is designed for a single LZX stream supplied as independent conta
 - two virtual zero bytes are supplied for final bit reads;
 - Intel E8 translation is disabled explicitly for this raw XMem validation path.
 
-This matches the observed OpenAssetTools lifecycle. The decoder has completed seven real samples at their declared output sizes, and all decoded bytes match the independent OpenAssetTools reference exactly. Compatibility is established for these seven entries; broader coverage across all game XMem/LZX stream shapes remains provisional.
+This matches the observed OpenAssetTools lifecycle. The decoder has completed all 4,120 type-2 entries at their declared output sizes, and all decoded bytes match the independent OpenAssetTools reference exactly. Compatibility is established for these seven supplied archives; other BFF variants and game builds remain unverified.
 
 The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each compressed payload with one persistent `ChunkDecoder`. It supplies the compressed payload plus up to two actual bytes immediately following it as LZX bitstream lookahead; the dependency is pinned in `go.mod` and `go.sum`, and no third-party decoder source is vendored.
 
@@ -151,7 +151,7 @@ The reference executable and its corresponding source/license were built in a sh
 | `tracks\\alpental\\gen_rl_euro_gantry_frame_loda.meb` | 8 | 235,692 | `52d73e0e` | `c970b2cf1925cb42d6bc6c9c1d06f2189f484cfede52066ad8867e2cd7b72c3f` | Yes |
 | `tracks\\_data\\racelines\\alpental.bml` | 14 | 451,788 | `4a0fa628` | `6dd168af6e23840c9b71f80b2205776ac5085ff5f08815db8fd8374d4bc12b59` | Yes |
 
-This is stronger than CRC agreement: the complete decoded byte arrays compare equal for all seven samples. The reference implementation is GPL-2.0-or-later; its source and license were kept in the temporary artifact only and were not copied into this repository. This establishes compatibility for these seven entries across five payload types, not universal compatibility with every game archive.
+This is stronger than CRC agreement: the complete decoded byte arrays compare equal for all 4,120 type-2 entries across seven supplied archives. The reference implementation is GPL-2.0-or-later; its source and license were kept outside the repository and were not copied here. This establishes compatibility for these archives, not universal compatibility with every game build or BFF variant.
 
 ## Current measured baseline
 
@@ -204,6 +204,12 @@ References:
 
 ### 11. What remains unproven
 
-- Whether the same byte-for-byte compatibility holds for additional XMem/LZX entries and all compressed Huffman block variants beyond the seven verified samples.
-- Whether the five-byte suffix is always zero-valued; the reference parser skips it without interpreting its contents.
-- Broader archive coverage, including additional XMem/LZX block variants; the BFF index CRC scope itself is identified as a complemented CRC32 of the stored compressed entry.
+- Whether the same byte-for-byte compatibility holds for other BFF versions/flags, game editions, platforms, or archives not included in the seven supplied samples.
+- Whether the five-byte extended-block suffix is always zero-valued; the reference parser skips it without interpreting its contents.
+- Decoding of type-1 zlib and type-3 Oodle entries.
+- Android runtime integration, performance, memory use, and lifecycle behavior.
+
+
+## Full seven-archive validation update (2026-12-17)
+
+The seven-entry proof described in the original report has been expanded to all type-2 XMem entries in the seven supplied BFF v3 archives. The Go ChunkDecoder and independent OpenAssetTools reference produced byte-identical output for 4,120 entries / 6,391 blocks / 128,780,457 output bytes, with zero failures. Each Go run also verified the BFF complemented stored-input CRC. See [the complete per-archive report](game-build-notes/xmem-byte-comparison-all-entries.md).

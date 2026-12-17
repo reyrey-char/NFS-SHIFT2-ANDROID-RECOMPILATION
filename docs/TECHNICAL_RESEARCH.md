@@ -31,7 +31,7 @@ Disassembly was started at the actual PE entry-point RVAs rather than at the beg
 
 Per-section Shannon entropy reinforces the finding but is not conclusive on its own. In the main executable, `.text` and `9i0Ttv6h` are approximately 8.0000 bits/byte and `.data` is 7.9993. In the activation DLL, `.text` is 7.9996 and `ZU` is 7.9999. The DLL also contains a 4 MiB virtual-only code section. These observations make direct static recompilation of the on-disk image unsafe to assume: the runtime-initialized code and resolved imports must be captured or otherwise reconstructed first. The transform's main-executable key derivation and the complete post-initialization image remain unresolved.
 
-Seven supplied BFF archives have passed v3 metadata checks and a local XMem framing/CRC harness: 4,120 XMem entries, 6,391 blocks, 128,780,457 declared output bytes, no payload overlaps, no stored-CRC mismatches, and one five-byte zero suffix on each extended block. This verifies archive metadata and framing only. Independent byte-for-byte decompression remains established for the Cobra 427 FSB and Alpental SGB samples only.
+Seven supplied BFF archives have passed v3 metadata checks and full XMem validation: all 4,120 type-2 entries (6,391 blocks; 128,780,457 output bytes) decode to their declared sizes and compare byte-for-byte equal between the project's Go ChunkDecoder and an independent OpenAssetTools LZX reference. All BFF stored-input CRCs match; no payload overlaps or decode failures were found. This validates the supplied seven archives, not other BFF variants or Android runtime integration. See [the full comparison report](game-build-notes/xmem-byte-comparison-all-entries.md).
 
 ## 2. Why PC is a better starting point than Xbox 360
 

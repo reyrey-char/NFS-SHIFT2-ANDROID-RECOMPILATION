@@ -30,10 +30,11 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Record metadata-only reconnaissance for seven supplied BFF archives (AUDIOMOVIES, AC_Cobra_427, Alpental, MenuSetup, MenuTextures, Menu_Background, Shaders).
 - [x] Parse and bounds-check version-3 BFF index/name metadata against all seven supplied archives; retain metadata-only JSON output.
 - [x] Extract type-0 stored entries and raw type-2 XMem entries with complemented stored-CRC verification and size checks; zlib/Oodle decoding remains pending.
+- [x] Validate all type-2 XMem entries in seven supplied BFF archives with the Go decoder and an independent reference, byte-for-byte.
 - [x] Extract and inspect TYPE=2 payloads from AC Cobra and Alpental, including 33-block Alpental SGB and 42-block Cobra 427 FSB entries; verify exact declared output totals and five trailing zero bytes directly from both extracted payloads (decompression and byte-for-byte reference comparison now pass for these two entries).
 - [x] Validate the v3 metadata parser against seven user-supplied PC archives; all indexes/names/bounds pass and no payload ranges overlap.
 - [x] Validate stored XMem framing and complemented BFF CRC metadata across all 4,120 XMem entries in those seven archives: 6,391 blocks, exact declared output totals, one five-zero-byte extended suffix per entry, and zero stored-CRC mismatches. This is not a decompression result.
-- [ ] Extend byte-for-byte decoder validation beyond the two independently verified Cobra/Alpental entries; do not claim archive-wide decompression compatibility.
+- [x] Compare the project Go ChunkDecoder against an independent OpenAssetTools LZX reference for all 4,120 type-2 entries in the seven supplied BFF archives: 6,391 blocks and 128,780,457 output bytes are byte-identical with zero failures. This does not cover other BFF variants or builds.
 - [x] Research a stateful LZX block-decoder reference and identify libmspack as an algorithm candidate; document that its internal `lzxd_*` API is outside the public `mspack.h` interface and needs a compliant integration route.
 - [x] Add and test a metadata-preserving XMem block-header stripping utility to prepare candidate LZX decoder input (does not decompress or verify CRC).
 - [x] Add and test a synthetic CAB adapter that maps candidate XMem blocks to CAB LZX CFDATA records for a public-API decoder experiment (compatibility remains unverified).

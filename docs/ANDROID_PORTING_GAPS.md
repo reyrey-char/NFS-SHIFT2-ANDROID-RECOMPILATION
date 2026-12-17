@@ -60,6 +60,7 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [x] Validate seven supplied PC BFF archives as the observed v3 little-endian metadata variant; check 4,120 XMem entries, 6,391 blocks, declared sizes, and stored CRCs.
 - [x] Build reproducible metadata-only BFF inventory and raw-entry extraction tools.
 - [x] Extract type-0 stored entries and raw type-2 XMem entries with complemented stored-CRC and size checks.
+- [x] Compare all 4,120 XMem entries / 6,391 blocks from seven supplied BFF archives byte-for-byte between the Go decoder and independent OpenAssetTools reference.
 - [ ] Implement and validate type-1 zlib/type-3 Oodle decoding and inventory the complete installation for additional archive variants.
 - [ ] Select Android audio output and adapt/replace FMOD-dependent systems.
 - [ ] Map controller input through Android gamepad APIs.
@@ -85,4 +86,4 @@ Before a full Android game build is claimed:
 
 ## Current conclusion
 
-The PC version is now the primary source target. Static inspection confirms the supplied main executable is PE32/x86, identifies a partial static import list, and maps a protection/activation handoff to a zero-fill runtime-state region; runtime values and exact activation behavior remain unknown. The complete dynamic dependency graph and exact game build remain unresolved. Seven supplied BFF archives pass metadata and XMem framing/CRC checks, but only two entries have independent byte-for-byte decompression proof. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.
+The PC version is now the primary source target. Static inspection confirms the supplied main executable is PE32/x86, identifies a partial static import list, and maps a protection/activation handoff to a zero-fill runtime-state region; runtime values and exact activation behavior remain unknown. The complete dynamic dependency graph and exact game build remain unresolved. All 4,120 type-2 XMem entries in seven supplied BFF archives now pass byte-for-byte comparison between the Go decoder and an independent OpenAssetTools reference (6,391 blocks; zero failures). Type-1 zlib/type-3 Oodle entries and other archive variants remain unverified. The Android NDK/Vulkan probe has verified one physical-device presentation path, but it remains a platform foundation only; it is not a game port.
