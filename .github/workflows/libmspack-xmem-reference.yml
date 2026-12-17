@@ -1,0 +1,53 @@
+name: Independent libmspack XMem reference build
+on:
+  push:
+    branches:
+      - verify/libmspack-xmem-crosscheck
+    paths:
+      - .github/workflows/libmspack-xmem-reference.yml
+      - tools/xmemlzx/reference/libmspack_chunked.c
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch pinned libmspack source
+        run: |
+          set -euo pipefail
+          git clone https://github.com/kyz/libmspack.git /tmp/libmspack
+          git -C /tmp/libmspack checkout 4df0e3d2ba6557ff54574a7182888f8546815315
+          curl -fsSL \
+            https://raw.githubusercontent.com/reyrey-char/NFS-SHIFT2-ANDROID-RECOMPILATION/verify/libmspack-xmem-crosscheck/tools/xmemlzx/reference/libmspack_chunked.c \
+            -o /tmp/libmspack_chunked.c
+      - name: Build independent chunk-reset decoder
+        run: |
+          set -euo pipefail
+          cc -std=c99 -O2 -Wall -Wextra -Werror \
+            -D_FILE_OFFSET_BITS=64 -D_POSIX_C_SOURCE=200809L \
+            -I/tmp/libmspack/libmspack/mspack \
+            /tmp/libmspack_chunked.c \
+            /tmp/libmspack/libmspack/mspack/lzxd.c \
+            -o /tmp/libmspack-xmem-reference
+          set +e
+          /tmp/libmspack-xmem-reference >/tmp/usage.txt 2>&1
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          grep -q '^usage:' /tmp/usage.txt
+      - name: Package tool and license notice
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/reference-tool
+          cp /tmp/libmspack-xmem-reference /tmp/reference-tool/
+          cp /tmp/libmspack/libmspack/COPYING.LIB /tmp/reference-tool/LGPL-2.1.txt
+          printf '%s\\n' \
+            'Built from kyz/libmspack commit 4df0e3d2ba6557ff54574a7182888f8546815315.' \
+            'The executable is a temporary local-validation aid; no game data is included.' \
+            > /tmp/reference-tool/NOTICE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libmspack-xmem-reference-tool
+          path: /tmp/reference-tool/
+          retention-days: 7
