@@ -31,7 +31,7 @@ source audit supports the two-byte real lookahead allowance for the configured
 are at most 15 bits, and the 3-bit block type plus 24-bit block length needs
 only one additional 16-bit refill after the first word. The only 32-bit read
 is the optional Intel file-size field at stream start; both supplied samples
-have its marker clear. This is a source-level bound. Independent OpenAssetTools decoding has since confirmed byte-for-byte equality for the Cobra 427 and Alpental SGB samples; see `docs/XMEM_LZX_BLOCK_STATE.md` for hashes and scope.
+have its marker clear. This is a source-level bound. Independent OpenAssetTools decoding has since confirmed byte-for-byte equality for seven real entries spanning FSB, DDS, MEB, BML, and SGB; see `docs/XMEM_LZX_BLOCK_STATE.md` for hashes and scope.
 
 Build and test:
 
@@ -55,7 +55,7 @@ the archive (`^crc32.ChecksumIEEE(input)`). This is verified against both
 recovered samples: Cobra's compressed-stream CRC32 is `9ad65672` and its
 complement is `6529a98d`; Alpental's is `343442bd` and its complement is
 `cbcbbd42`. Accordingly, `-expected-crc32` validates the stored compressed
-input, while `output_crc32` reports the decoded output checksum separately. The Go decoder produced output CRC32 `666d4daf` for Cobra and `1522755a` for Alpental. An independent OpenAssetTools LZX reference produced byte-for-byte identical output for both samples; full SHA-256 values are recorded in `docs/XMEM_LZX_BLOCK_STATE.md`. This proves compatibility for these two samples, not every stream in the archives.
+input, while `output_crc32` reports the decoded output checksum separately. The Go decoder produced output CRC32 `666d4daf` for Cobra and `1522755a` for Alpental. An independent OpenAssetTools LZX reference produced byte-for-byte identical output for all seven samples, including additional FSB, DDS, MEB, and BML entries; full SHA-256 values are recorded in `docs/XMEM_LZX_BLOCK_STATE.md`. This proves compatibility for these seven entries, not every stream in the archives.
 The declared output sizes are `1371328` bytes for
 Cobra and `1061564` bytes for Alpental.
 
