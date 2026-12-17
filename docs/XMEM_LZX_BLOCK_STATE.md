@@ -16,6 +16,8 @@ The public Shift-family `nfsshift.bms` script classifies BFF entry type 2 as `XM
 
 Reference: [nfsshift.bms](https://github.com/ermo/s2u_ucp/blob/master/nfsshift.bms).
 
+The supplied BFF index inventory records CRC32 `6529a98d` for `audio\\cars\\cobra_427.fsb` (entry 97) and `cbcbbd42` for `tracks\\alpental\\alpental.sgb` (entry 1020). This confirms the values' provenance as BFF index metadata, but not their checksum scope. The inventory's `crc32` field alone does not establish that the value is calculated over decompressed bytes. The project must still compare against a known-good decoded output before treating either value as a verified output checksum.
+
 ### 2. XMem framing
 
 The OpenAssetTools XMem decoder parses:
@@ -25,7 +27,7 @@ The OpenAssetTools XMem decoder parses:
 
 It rejects zero-sized compressed/output blocks and verifies that both the payload and extended suffix fit in the remaining input.
 
-Reference: [OpenAssetTools XMemDecompress.cpp](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/src/XMemCompress/XMemDecompress.cpp).
+Reference: [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp).
 
 The supplied Alpental and Cobra samples each have one final extended block and five trailing zero bytes. The old harness interpreted the first two suffix bytes as a zero-length short-header terminator and left three bytes unconsumed. The new parser skips the complete suffix explicitly.
 
@@ -34,8 +36,8 @@ The supplied Alpental and Cobra samples each have one final extended block and f
 OpenAssetTools creates one LZX context for the XMem entry, then invokes its block decoder separately for every XMem block. Each invocation creates a fresh bit-reader while retaining the LZX context and its history/state.
 
 References:
-- [OpenAssetTools XMemDecompress.cpp](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/src/XMemCompress/XMemDecompress.cpp)
-- [OpenAssetTools LZX implementation](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/thirdparty/lzx/lzx.c)
+- [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
+- [OpenAssetTools LZX implementation](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/thirdparty/lzx/lzx.c)
 
 The previous libmspack harness called `lzxd_decompress()` once for the entire declared output. Its bit-reader carries residual bits across input refills. Preserving byte-read boundaries in the callback therefore did not create a new bitstream at each XMem boundary.
 
@@ -50,7 +52,7 @@ The reference implementation was checked beyond its XMem wrapper:
 These source details support the validator's chosen lifecycle: fresh bit-reader per XMem chunk, persistent LZX state across chunks. They do not prove every LZX semantic detail is identical. In particular, a real-stream CRC match is still required to validate compressed Huffman blocks, alignment, offset handling, and any stream-specific transform behavior.
 
 References:
-- [OpenAssetTools XMemDecompress.cpp](https://git.alterware.dev/zone/OpenAssetTools/src/commit/0c2f5714193c01e43991ff43c62270c55be36d18/src/XMemCompress/XMemDecompress.cpp)
+- [OpenAssetTools XMemDecompress.cpp](https://github.com/Laupetin/OpenAssetTools/blob/e1e410b13757eaf7eb5fa8fce69d08928da4bab1/src/XMemCompress/XMemDecompress.cpp)
 - [OpenAssetTools lzx.c](https://github.com/laupetin/OpenAssetTools/blob/0c2f5714193c01e43991ff43c62270c55be36d18/thirdparty/lzx/lzx.c)
 - [go-lzx v1.0.0 chunkdecoder.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/chunkdecoder.go)
 - [go-lzx v1.0.0 block.go](https://github.com/kentalee/go-lzx/blob/v1.0.0/block.go)
@@ -116,7 +118,7 @@ The synthetic test is a lifecycle check, not proof of compatibility with the rea
 | Alpental SGB | 33 | 1,061,564 | 1,061,564 | `1522755a` | `cbcbbd42` |
 | Cobra 427 FSB | 42 | 1,371,328 | 1,371,328 | `666d4daf` | `6529a98d` |
 
-The baseline was obtained with window bits 17, reset interval 0, XMem-aware input framing, 16 zero padding bytes, and both 256 KiB and 512 KiB libmspack input buffers. Both buffer sizes produced identical output CRCs. The candidate CRC values in the last column are historical project targets; their derivation from a trusted uncompressed reference has not yet been verified.
+The baseline was obtained with window bits 17, reset interval 0, XMem-aware input framing, 16 zero padding bytes, and both 256 KiB and 512 KiB libmspack input buffers. Both buffer sizes produced identical output CRCs. The candidate CRC values in the last column are BFF index metadata values. Their presence in the index is confirmed, but their derivation from decoded output has not yet been verified.
 
 ## Run the independent validator
 
@@ -158,4 +160,4 @@ References:
 - Whether `go-lzx` decodes the exact XMem variant used by these NFS Shift 2 BFF entries.
 - Whether its LZX block/tree handling matches every stream shape in the target archives.
 - Whether the five-byte suffix is always zero-valued; the reference parser skips it without interpreting its contents.
-- The provenance of the candidate CRC32 values and exact matches against independently verified reference outputs.
+- The checksum scope of the BFF index CRC32 values and exact matches against independently verified reference outputs.

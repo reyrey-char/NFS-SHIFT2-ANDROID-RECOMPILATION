@@ -37,7 +37,8 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Add an offline XMem/LZX validator using the MIT-licensed go-lzx ChunkDecoder, strict framing checks, explicit five-byte trailer preservation/reporting, and synthetic cross-XMem-chunk state tests.
 - [x] Audit QuickBMS native XMem API padding (16 zero bytes) and OpenAssetTools custom LZX overread (up to two adjacent bytes); document the implementation discrepancy and keep real reference-output validation as the decision gate.
 - [x] Re-audit the attached Alpental/Cobra raw samples locally: 33/42 blocks, exact declared output totals, and five zero trailer bytes after the final extended payload; keep proprietary samples outside Git.
-- [ ] Establish an independent source for the historical candidate CRC32 values (`cbcbbd42` and `6529a98d`), then run the validator against Alpental and Cobra and require exact matches against trusted reference output before approving decoder compatibility.
+- [x] Establish the provenance of CRC32 `cbcbbd42` and `6529a98d` as values recorded in the BFF index metadata for Alpental SGB and Cobra 427 FSB.
+- [ ] Establish the checksum scope of those BFF index CRC32 values, then run the validator against Alpental and Cobra and require exact matches against trusted reference output before approving decoder compatibility.
 - [ ] Select and validate an Android-compatible decoder/API integration route; do not assume the Go diagnostic tool itself is the Android runtime solution.
 - [ ] Identify game configuration, save-data, and user-data paths.
 
