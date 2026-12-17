@@ -51,9 +51,7 @@ The current native probe:
 - enumerates concrete surface formats/color spaces and present modes;
 - reports surface extent limits, image-count bounds, supported usage flags, and transforms.
 
-The probe does not yet create a surface or prove present support.
-
-It does not enumerate every instance/device extension or feature, create an Android surface or swapchain, query present support, or render a frame.
+The probe creates an Android surface, queries per-device present support and surface capabilities, creates a logical device when the required queue/extension/configuration checks pass, then creates and destroys a compatible swapchain. It currently does not acquire an image, submit rendering work, or present a frame.
 
 Acceptance: CI builds the ARM64 native library, and a physical Android device produces a readable capability report.
 
@@ -67,8 +65,7 @@ Acceptance: CI builds the ARM64 native library, and a physical Android device pr
 - [x] Create/destroy a logical device with `VK_KHR_swapchain` enabled and retrieve the selected graphics/present queues.
 - [x] Create a surface-compatible swapchain, query its image count, and destroy it cleanly.
 - [ ] Acquire a swapchain image, submit a clear-color command, and present a frame.
-- [ ] Create/recreate a swapchain across surface and lifecycle changes.
-- [ ] Acquire, submit, synchronize, and present a clear-color test frame.
+- [ ] Recreate the swapchain across surface-size and Android lifecycle changes.
 
 Acceptance: a minimal frame is presented on a physical Android device. This is a platform test, not a port of the game's renderer. The checked items above are implementation status only; CI and physical-device validation remain separate gates.
 
