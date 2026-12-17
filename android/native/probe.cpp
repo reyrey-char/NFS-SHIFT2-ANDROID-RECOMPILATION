@@ -399,11 +399,12 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                     report += mode_line;
                 }
                 if (caps_result == VK_SUCCESS) {
-                    char extent_line[256]{};
+                    char extent_line[320]{};
                     std::snprintf(extent_line, sizeof(extent_line),
                         "  Image count: min %u, max %u; current extent: %u x %u\n"
                         "  Image extent limits: %u x %u to %u x %u\n"
-                        "  Supported usage flags: 0x%08x; transforms: 0x%08x\n",
+                        "  Supported usage flags: 0x%08x; transforms: 0x%08x\n"
+                        "  Composite alpha flags: 0x%08x\n",
                         capabilities.minImageCount,
                         capabilities.maxImageCount,
                         capabilities.currentExtent.width,
@@ -413,15 +414,79 @@ Java_org_nfs2_probe_MainActivity_nativeSurfaceReport(
                         capabilities.maxImageExtent.width,
                         capabilities.maxImageExtent.height,
                         capabilities.supportedUsageFlags,
-                        capabilities.supportedTransforms);
+                        capabilities.supportedTransforms,
+                        capabilities.supportedCompositeAlpha);
                     report += extent_line;
                 }
+
+                VkSurfaceFormatKHR selected_format{};
+                bool has_selected_format = false;
+                const VkFormat preferred_formats[] = {
+                    VK_FORMAT_B8G8R8A8_UNORM,
+                    VK_FORMAT_R8G8B8A8_UNORM,
+                    VK_FORMAT_B8G8R8A8_SRGB,
+                    VK_FORMAT_R8G8B8A8_SRGB,
+                };
+                for (VkFormat preferred : preferred_formats) {
+                    for (const auto& available : formats) {
+                        if ((available.format == preferred ||
+                             available.format == VK_FORMAT_UNDEFINED) &&
+                            available.colorSpace ==
+                                VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+                            selected_format = available;
+                            if (selected_format.format == VK_FORMAT_UNDEFINED) {
+                                selected_format.format = preferred;
+                            }
+                            has_selected_format = true;
+                            break;
+                        }
+                    }
+                    if (has_selected_format) {
+                        break;
+                    }
+                }
+                if (!has_selected_format && !formats.empty()) {
+                    selected_format = formats.front();
+                    has_selected_format = true;
+                }
+
+                bool has_fifo = false;
+                for (VkPresentModeKHR mode : present_modes) {
+                    if (mode == VK_PRESENT_MODE_FIFO_KHR) {
+                        has_fifo = true;
+                        break;
+                    }
+                }
+
+                if (has_selected_format) {
+                    char selection_line[160]{};
+                    std::snprintf(selection_line, sizeof(selection_line),
+                        "  Suggested surface format: %d, color space: %d\n",
+                        static_cast<int>(selected_format.format),
+                        static_cast<int>(selected_format.colorSpace));
+                    report += selection_line;
+                } else {
+                    report += "  Suggested surface format: unavailable\n";
+                }
+                report += has_fifo
+                    ? "  FIFO present mode: available (recommended baseline)\n"
+                    : "  FIFO present mode: unavailable\n";
+
                 if (graphics_queue_index != no_queue &&
                     present_queue_index != no_queue) {
-                    report += graphics_queue_index == present_queue_index
-                        ? "  Graphics/present queue: same family\n"
-                        : "  Graphics/present queue: separate families\n";
+                    char queue_line[160]{};
+                    std::snprintf(queue_line, sizeof(queue_line),
+                        "  Suggested queue families: graphics %u, present %u\n",
+                        graphics_queue_index, present_queue_index);
+                    report += queue_line;
                 }
+                const bool color_attachment_supported =
+                    caps_result == VK_SUCCESS &&
+                    (capabilities.supportedUsageFlags &
+                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) != 0;
+                report += color_attachment_supported
+                    ? "  Color-attachment swapchain usage: supported\n"
+                    : "  Color-attachment swapchain usage: unsupported\n";
             }
             report += any_present_queue
                 ? "Present support: available on at least one queue family."
