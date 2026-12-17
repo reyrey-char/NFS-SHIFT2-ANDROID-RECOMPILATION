@@ -83,7 +83,7 @@ The module API is designed for a single LZX stream supplied as independent conta
 
 This is a promising match for the observed OpenAssetTools lifecycle. It is not yet considered compatible with the game's XMem streams until both independently sourced sample CRCs match.
 
-The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each compressed payload with one persistent `ChunkDecoder`. It passes only the compressed payload; the dependency is pinned in `go.mod` and `go.sum`, and no third-party decoder source is vendored.
+The validator parses all XMem blocks up front, checks nonzero sizes and bounds, skips the full five-byte extended suffix, verifies the declared aggregate output size, and decodes each compressed payload with one persistent `ChunkDecoder`. It supplies the compressed payload plus up to two actual bytes immediately following it as LZX bitstream lookahead; the dependency is pinned in `go.mod` and `go.sum`, and no third-party decoder source is vendored.
 
 #### XMem lookahead and native API padding
 
@@ -158,7 +158,7 @@ go build -o xmemlzx .
 
 For Alpental, use expected size `1061564` and CRC32 `cbcbbd42`.
 
-Do not commit input/output game assets. A zero exit status with `crc_match=true` is required before marking the decoder compatible, but only after the expected CRC has an independently verified source. The currently listed CRC values are provisional and must not be treated as ground truth. If the decoder fails or the CRC differs, preserve the log and investigate rather than adjusting expected values.
+Do not commit input/output game assets. A zero exit status with `crc_match=true` is required before marking the decoder compatible. The expected values are confirmed BFF index metadata CRCs, but their checksum scope is not yet established and they are not independent decoded-output references. If the decoder fails or the CRC differs, preserve the log and investigate rather than adjusting expected values.
 
 ## Why reset interval 1 is not the fix
 
