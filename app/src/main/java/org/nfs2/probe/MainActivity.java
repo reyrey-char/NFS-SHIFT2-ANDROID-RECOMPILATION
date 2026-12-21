@@ -157,47 +157,67 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void scanGameFolder(Uri treeUri) {
         int directories = 0;
         int files = 0;
+        int entriesVisited = 0;
+        int executableCount = 0;
+        int archiveCount = 0;
+        int libraryCount = 0;
         long totalBytes = 0;
-        java.util.ArrayDeque<Uri> pending = new java.util.ArrayDeque<>();
+        java.util.ArrayDeque<FolderNode> pending = new java.util.ArrayDeque<>();
         java.util.List<String> executables = new java.util.ArrayList<>();
         java.util.List<String> archives = new java.util.ArrayList<>();
         java.util.List<String> libraries = new java.util.ArrayList<>();
         try {
             String rootId = DocumentsContract.getTreeDocumentId(treeUri);
-            pending.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId));
+            pending.add(new FolderNode(DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId), ""));
             ContentResolver resolver = getContentResolver();
             while (!pending.isEmpty()) {
-                Uri directory = pending.removeFirst();
+                FolderNode current = pending.removeFirst();
                 if (++directories > MAX_SCAN_DIRECTORIES) throw new IOException("Folder scan directory safety limit reached.");
-                String id = DocumentsContract.getDocumentId(directory);
+                String id = DocumentsContract.getDocumentId(current.uri);
                 Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, id);
                 try (Cursor cursor = resolver.query(children, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE}, null, null, null)) {
                     if (cursor == null) throw new IOException("Storage provider could not list a folder.");
                     while (cursor.moveToNext()) {
-                        if (++files > MAX_SCAN_FILES) throw new IOException("Folder scan file safety limit reached.");
+                        if (++entriesVisited > MAX_SCAN_FILES) throw new IOException("Folder scan entry safety limit reached.");
                         String childId = cursor.getString(0);
                         String name = cursor.getString(1);
+                        String displayName = (name == null || name.isEmpty()) ? childId : name;
+                        String relativePath = current.path.isEmpty() ? displayName : current.path + "/" + displayName;
                         String mime = cursor.getString(2);
                         long size = cursor.isNull(3) ? -1 : cursor.getLong(3);
                         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                            pending.addLast(DocumentsContract.buildDocumentUriUsingTree(treeUri, childId));
+                            pending.addLast(new FolderNode(DocumentsContract.buildDocumentUriUsingTree(treeUri, childId), relativePath));
                             continue;
                         }
-                        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
-                        String item = (name == null ? childId : name) + " (" + size + " bytes)";
+                        files++;
+                        String lower = displayName.toLowerCase(Locale.ROOT);
+                        String item = relativePath + " (" + (size >= 0 ? size : "unknown") + " bytes)";
                         if (size > 0) totalBytes += size;
-                        if (lower.endsWith(".exe")) executables.add(item);
-                        else if (lower.endsWith(".bff")) archives.add(item);
-                        else if (lower.endsWith(".dll")) libraries.add(item);
+                        if (lower.endsWith(".exe")) {
+                            executableCount++;
+                            if (executables.size() < 200) executables.add(item);
+                        } else if (lower.endsWith(".bff")) {
+                            archiveCount++;
+                            if (archives.size() < 200) archives.add(item);
+                        } else if (lower.endsWith(".dll")) {
+                            libraryCount++;
+                            if (libraries.size() < 200) libraries.add(item);
+                        }
                     }
                 }
             }
-            final String report = "Game folder scan: PASS\nDirectories scanned: " + directories + "\nFiles found: " + files + "\nKnown file sizes: " + totalBytes + " bytes\n\nExecutables (" + executables.size() + "):\n" + formatScanList(executables) + "\nBFF archives (" + archives.size() + "):\n" + formatScanList(archives) + "\nDLL libraries (" + libraries.size() + "):\n" + formatScanList(libraries) + "\n\nSHIFT2U.exe and its related files are inventoried together. This scan does not execute the EXE; ISO selection performs BFF/XMem validation.";
+            final String report = "Game folder scan: PASS\\nDirectories scanned: " + directories + "\\nFiles found: " + files + "\\nKnown file sizes: " + totalBytes + " bytes\\n\\nExecutables (" + executableCount + "):\\n" + formatScanList(executables) + "\\nBFF archives (" + archiveCount + "):\\n" + formatScanList(archives) + "\\nDLL libraries (" + libraryCount + "):\\n" + formatScanList(libraries) + "\\n\\n" + (executableCount + archiveCount + libraryCount > 600 ? "Only the first 200 entries per type are shown.\\n" : "") + "SHIFT2U.exe and its related files are inventoried together. This scan does not execute the EXE; ISO selection performs BFF/XMem validation.";
             runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(report); scanFolderButton.setEnabled(true); } });
         } catch (Exception error) {
             final String message = "Game folder scan failed: " + error.getMessage();
             runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(message); scanFolderButton.setEnabled(true); } });
         }
+    }
+
+    private static final class FolderNode {
+        final Uri uri;
+        final String path;
+        FolderNode(Uri uri, String path) { this.uri = uri; this.path = path; }
     }
 
     private static String formatScanList(java.util.List<String> values) {
