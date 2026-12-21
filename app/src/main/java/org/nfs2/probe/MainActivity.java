@@ -26,10 +26,12 @@ import java.util.zip.CRC32;
 
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final int REQUEST_OPEN_BFF = 4102;
+    private static final int REQUEST_OPEN_EXE = 4103;
     private static final long MAX_BFF_ARCHIVE_BYTES = 1024L * 1024L * 1024L;
     private final ExecutorService assetExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean activityDestroyed;
     private Button openBffButton;
+    private Button openExeButton;
     private TextView bffDetails;
     static {
         System.loadLibrary("xmemlzx");
@@ -76,6 +78,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         openBffButton.setText("Open game ISO or BFF archive");
         openBffButton.setOnClickListener(view -> openBffPicker());
 
+        openExeButton = new Button(this);
+        openExeButton.setText("Select extracted SHIFT2U.exe");
+        openExeButton.setOnClickListener(view -> openExePicker());
+
         bffDetails = new TextView(this);
         bffDetails.setText("Choose the game ISO directly or an extracted BFF. ISO mode reads one embedded BFF without extracting the whole disc.");
         bffDetails.setTextSize(14);
@@ -94,6 +100,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         content.addView(title);
         content.addView(details);
         content.addView(openBffButton);
+        content.addView(openExeButton);
         content.addView(bffDetails);
         content.addView(surfaceDetails);
         content.addView(surfaceView, new LinearLayout.LayoutParams(
@@ -112,13 +119,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         startActivityForResult(intent, REQUEST_OPEN_BFF);
     }
 
+    private void openExePicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_OPEN_EXE);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_OPEN_BFF || resultCode != RESULT_OK || data == null) {
+        if (resultCode != RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (uri == null) {
+            bffDetails.setText("Selected document returned no file URI.");
             return;
         }
-        Uri uri = data.getData();
+        if (requestCode == REQUEST_OPEN_EXE) {
+            openExeButton.setEnabled(false);
+            bffDetails.setText("Checking extracted SHIFT2U.exe PE headers...");
+            assetExecutor.execute(() -> inspectSelectedExe(uri));
+            return;
+        }
+        if (requestCode != REQUEST_OPEN_BFF) return;
         if (uri == null) {
             bffDetails.setText("BFF selection returned no file URI.");
             return;
@@ -128,6 +151,41 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         assetExecutor.execute(() -> inspectSelectedBff(uri));
     }
 
+    /** Validate an extracted Windows executable without attempting to execute it on Android. */
+    private void inspectSelectedExe(Uri uri) {
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new IOException("Unable to open the selected executable.");
+            byte[] dos = new byte[64];
+            readFully(input, dos, 0, dos.length);
+            if (dos[0] != 'M' || dos[1] != 'Z') throw new IOException("Selected file has no DOS MZ signature; choose SHIFT2U.exe.");
+            long peOffset = (dos[0x3c] & 255L) | ((dos[0x3d] & 255L) << 8) | ((dos[0x3e] & 255L) << 16) | ((dos[0x3f] & 255L) << 24);
+            if (peOffset > 16L * 1024 * 1024) throw new IOException("PE header offset is outside the supported safety bound.");
+            long remaining = peOffset - dos.length;
+            while (remaining > 0) {
+                long skipped = input.skip(remaining);
+                if (skipped <= 0) { if (input.read() < 0) throw new IOException("Unexpected end of executable before PE header."); skipped = 1; }
+                remaining -= skipped;
+            }
+            byte[] header = new byte[26];
+            readFully(input, header, 0, header.length);
+            if (header[0] != 'P' || header[1] != 'E' || header[2] != 0 || header[3] != 0) throw new IOException("Invalid PE signature.");
+            int machine = (header[4] & 255) | ((header[5] & 255) << 8);
+            int magic = (header[24] & 255) | ((header[25] & 255) << 8);
+            String architecture = machine == 0x014c ? "x86-32 (I386)" : machine == 0x8664 ? "x86-64 (AMD64)" : String.format(Locale.US, "unknown 0x%04x", machine);
+            String format = magic == 0x010b ? "PE32" : magic == 0x020b ? "PE32+" : String.format(Locale.US, "unknown 0x%04x", magic);
+            if (machine != 0x014c || magic != 0x010b) throw new IOException("Found " + architecture + ", " + format + "; expected original x86-32 PE32 game executable.");
+            final String report = "Executable validation: PASS\nSelected: " + uri.getLastPathSegment() + "\nFormat: " + format + "\nArchitecture: " + architecture + "\nPE header offset: " + peOffset + "\n\nThis confirms the extracted executable is x86-32 PE32. It does not launch the game yet.\nValidate game assets separately with the ISO/BFF button.";
+            runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(report); openExeButton.setEnabled(true); } });
+        } catch (Exception error) {
+            final String message = "EXE validation failed: " + error.getMessage();
+            runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(message); openExeButton.setEnabled(true); } });
+        }
+    }
+
+    private static void readFully(InputStream input, byte[] buffer, int offset, int length) throws IOException {
+        int done = 0;
+        while (done < length) { int count = input.read(buffer, offset + done, length - done); if (count < 0) throw new IOException("Unexpected end of executable."); if (count > 0) done += count; }
+    }
     private void inspectSelectedBff(Uri uri) {
         File cachedFile = null;
         try {
