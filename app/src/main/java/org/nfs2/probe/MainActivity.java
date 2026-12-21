@@ -206,7 +206,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     }
                 }
             }
-            final String report = "Game folder scan: PASS\\nDirectories scanned: " + directories + "\\nFiles found: " + files + "\\nKnown file sizes: " + totalBytes + " bytes\\n\\nExecutables (" + executableCount + "):\\n" + formatScanList(executables) + "\\nBFF archives (" + archiveCount + "):\\n" + formatScanList(archives) + "\\nDLL libraries (" + libraryCount + "):\\n" + formatScanList(libraries) + "\\n\\n" + (executableCount + archiveCount + libraryCount > 600 ? "Only the first 200 entries per type are shown.\\n" : "") + "SHIFT2U.exe and its related files are inventoried together. This scan does not execute the EXE; ISO selection performs BFF/XMem validation.";
+            final String report = "Game folder scan: PASS\\nDirectories scanned: " + directories + "\\nFiles found: " + files + "\\nKnown file sizes: " + totalBytes + " bytes\\n\\nExecutables (" + executableCount + "):\\n" + formatScanList(executables) + "\\nBFF archives (" + archiveCount + "):\\n" + formatScanList(archives) + "\\nDLL libraries (" + libraryCount + "):\\n" + formatScanList(libraries) + "\\n\\n" + (executableCount > 200 || archiveCount > 200 || libraryCount > 200 ? "Only the first 200 entries per type are shown.\\n" : "") + "SHIFT2U.exe and its related files are inventoried together. This scan does not execute the EXE; ISO selection performs BFF/XMem validation.";
             runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(report); scanFolderButton.setEnabled(true); } });
         } catch (Exception error) {
             final String message = "Game folder scan failed: " + error.getMessage();
