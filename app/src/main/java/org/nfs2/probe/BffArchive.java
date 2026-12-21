@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.CRC32;
+import java.util.zip.DataFormatException;
+import java.util.zip.Inflater;
 
 /** Bounds-checked reader for the observed little-endian BFF v3 / flag-0 variant. */
 public final class BffArchive implements Closeable {
@@ -107,6 +109,8 @@ public final class BffArchive implements Closeable {
         if (e.compressionType==0) {
             if (e.compressedSize!=e.uncompressedSize) throw new IOException("stored entry size mismatch: "+e.name);
             decoded=payload;
+        } else if (e.compressionType==1) {
+            decoded=decodeZlib(payload,(int)e.uncompressedSize,e.name);
         } else if (e.compressionType==2) {
             if (decoder==null) throw new IOException("XMem decoder unavailable for "+e.name);
             decoded=decoder.decode(payload,e.uncompressedSize,e.storedCrc32);
@@ -187,5 +191,37 @@ public final class BffArchive implements Closeable {
         long v=0; for(int i=7;i>=0;i--) v=(v<<8)|(b[i]&255L); return v;
     }
     private static String asciiZ(byte[] b) { int end=0; while(end<b.length && b[end]!=0) end++; return new String(b,0,end,StandardCharsets.US_ASCII); }
+    private static byte[] decodeZlib(byte[] payload,int expectedSize,String name) throws IOException {
+        Inflater inflater=new Inflater();
+        byte[] output=new byte[expectedSize];
+        byte[] overflow=new byte[1];
+        int written=0;
+        try {
+            inflater.setInput(payload);
+            while (!inflater.finished()) {
+                int count;
+                if (written<output.length) {
+                    count=inflater.inflate(output,written,output.length-written);
+                    written+=count;
+                } else {
+                    count=inflater.inflate(overflow,0,1);
+                    if (count>0) throw new IOException("zlib output exceeds declared size for "+name);
+                }
+                if (inflater.finished()) break;
+                if (inflater.needsDictionary()) throw new IOException("zlib stream requires a preset dictionary for "+name);
+                if (inflater.needsInput()) throw new IOException("truncated zlib stream for "+name);
+                if (count==0) throw new IOException("zlib decoder made no progress for "+name);
+            }
+            if (written!=expectedSize)
+                throw new IOException("zlib output size mismatch for "+name+": expected "+expectedSize+" actual "+written);
+            if (inflater.getRemaining()!=0)
+                throw new IOException("zlib stream has trailing compressed bytes for "+name);
+            return output;
+        } catch (DataFormatException error) {
+            throw new IOException("invalid zlib stream for "+name,error);
+        } finally {
+            inflater.end();
+        }
+    }
     private static long storedCrc(byte[] payload) { CRC32 c=new CRC32(); c.update(payload); return (~c.getValue())&0xffffffffL; }
 }

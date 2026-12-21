@@ -1,12 +1,15 @@
 package org.nfs2.probe;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.util.Map;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.CRC32;
 
 public final class BffArchiveHostTest {
@@ -14,6 +17,7 @@ public final class BffArchiveHostTest {
     public static void main(String[] args) throws Exception {
         storedAndCache(); xmemBridgeAndCache();
         if (System.getProperty("nfs2.jni.library") != null) testNativeJniBridge();
+        zlibDecodesAndCaches(); rejectsMalformedZlib(); rejectsTruncatedZlib(); rejectsZlibSizeMismatch(); rejectsZlibTrailingBytes();
         rejectsBadCrc(); rejectsUnsupportedType(); rejectsBadSignature();
         if (args.length>0) inspectRealArchive(new File(args[0]));
         System.out.println("BFF Java host tests passed.");
@@ -54,10 +58,51 @@ public final class BffArchiveHostTest {
         try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"CRC32 mismatch"); }
         finally { Files.deleteIfExists(f.toPath()); }
     }
+    private static void zlibDecodesAndCaches() throws Exception {
+        byte[] payload=zlib(new byte[]{'D','A','T','A'});
+        File f=fixture("zlib/test.bin",1,4,payload,false);
+        try(BffArchive a=BffArchive.open(f)) {
+            BffArchive.Entry e=a.getEntries().get(0);
+            byte[] decoded=a.readEntry(e,null);
+            check(Arrays.equals(decoded,new byte[]{'D','A','T','A'}),"zlib decode");
+            decoded[0]='X';
+            check(Arrays.equals(a.readEntry(e,null),new byte[]{'D','A','T','A'}),"zlib cache isolation");
+        } finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void rejectsMalformedZlib() throws Exception {
+        File f=fixture("zlib/bad.bin",1,4,new byte[]{1,2,3,4},false);
+        try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"zlib"); }
+        finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void rejectsTruncatedZlib() throws Exception {
+        byte[] compressed=zlib(new byte[]{'D','A','T','A'});
+        byte[] payload=Arrays.copyOf(compressed,compressed.length-1);
+        File f=fixture("zlib/truncated.bin",1,4,payload,false);
+        try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"truncated"); }
+        finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void rejectsZlibSizeMismatch() throws Exception {
+        File f=fixture("zlib/large.bin",1,3,zlib(new byte[]{'D','A','T','A'}),false);
+        try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"exceeds declared size"); }
+        finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void rejectsZlibTrailingBytes() throws Exception {
+        byte[] compressed=zlib(new byte[]{'D','A','T','A'});
+        byte[] payload=Arrays.copyOf(compressed,compressed.length+1);
+        payload[payload.length-1]=0x55;
+        File f=fixture("zlib/trailing.bin",1,4,payload,false);
+        try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"trailing"); }
+        finally { Files.deleteIfExists(f.toPath()); }
+    }
     private static void rejectsUnsupportedType() throws Exception {
-        File f=fixture("z.bin",1,4,new byte[]{'D','A','T','A'},false);
+        File f=fixture("oodle.bin",3,4,new byte[]{'D','A','T','A'},false);
         try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"unsupported"); }
         finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static byte[] zlib(byte[] input) throws IOException {
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try(DeflaterOutputStream stream=new DeflaterOutputStream(bytes)) { stream.write(input); }
+        return bytes.toByteArray();
     }
     private static void rejectsBadSignature() throws Exception {
         File f=fixture("bad.bin",0,4,new byte[]{'D','A','T','A'},false);
