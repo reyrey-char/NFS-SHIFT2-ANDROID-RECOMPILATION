@@ -188,12 +188,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         long total = 0;
         try (InputStream input = source; FileOutputStream output = new FileOutputStream(target)) {
+            // Reject non-BFF containers before copying potentially multi-gigabyte ISO images.
+            byte[] signature = new byte[4];
+            int signatureBytes = 0;
+            while (signatureBytes < signature.length) {
+                int count = input.read(signature, signatureBytes, signature.length - signatureBytes);
+                if (count < 0) {
+                    throw new IOException("Selected file is too short to contain a BFF v3 header. Choose an extracted .bff archive, not the game ISO.");
+                }
+                if (count == 0) {
+                    continue;
+                }
+                signatureBytes += count;
+            }
+            if (signature[0] != 0x20 || signature[1] != 'K'
+                    || signature[2] != 'A' || signature[3] != 'P') {
+                throw new IOException("This is not a BFF archive (missing the BFF signature). The game .iso cannot be imported directly; extract the .bff files from it first, then select one .bff file.");
+            }
+            output.write(signature);
+            total = signature.length;
+
             byte[] buffer = new byte[64 * 1024];
             int count;
             while ((count = input.read(buffer)) != -1) {
                 total += count;
                 if (total > MAX_BFF_ARCHIVE_BYTES) {
-                    throw new IOException("BFF archive exceeds the 1 GiB import limit.");
+                    throw new IOException("BFF archive exceeds the 1 GiB import limit. Select a smaller extracted .bff archive.");
                 }
                 output.write(buffer, 0, count);
             }
