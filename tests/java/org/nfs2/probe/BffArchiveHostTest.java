@@ -17,7 +17,8 @@ public final class BffArchiveHostTest {
     public static void main(String[] args) throws Exception {
         storedAndCache(); xmemBridgeAndCache();
         if (System.getProperty("nfs2.jni.library") != null) testNativeJniBridge();
-        zlibDecodesAndCaches(); rejectsMalformedZlib(); rejectsTruncatedZlib(); rejectsZlibSizeMismatch(); rejectsZlibTrailingBytes();
+        zlibDecodesAndCaches(); zlibDecodesEmptyOutput(); rejectsMalformedZlib(); rejectsTruncatedZlib();
+        rejectsZlibSizeMismatch(); rejectsZlibShortOutput(); rejectsZlibBadAdler32(); rejectsZlibTrailingBytes();
         rejectsBadCrc(); rejectsUnsupportedType(); rejectsBadSignature();
         if (args.length>0) inspectRealArchive(new File(args[0]));
         System.out.println("BFF Java host tests passed.");
@@ -69,6 +70,12 @@ public final class BffArchiveHostTest {
             check(Arrays.equals(a.readEntry(e,null),new byte[]{'D','A','T','A'}),"zlib cache isolation");
         } finally { Files.deleteIfExists(f.toPath()); }
     }
+    private static void zlibDecodesEmptyOutput() throws Exception {
+        File f=fixture("zlib/empty.bin",1,0,zlib(new byte[0]),false);
+        try(BffArchive a=BffArchive.open(f)) {
+            check(a.readEntry(a.getEntries().get(0),null).length==0,"empty zlib output");
+        } finally { Files.deleteIfExists(f.toPath()); }
+    }
     private static void rejectsMalformedZlib() throws Exception {
         File f=fixture("zlib/bad.bin",1,4,new byte[]{1,2,3,4},false);
         try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"zlib"); }
@@ -84,6 +91,18 @@ public final class BffArchiveHostTest {
     private static void rejectsZlibSizeMismatch() throws Exception {
         File f=fixture("zlib/large.bin",1,3,zlib(new byte[]{'D','A','T','A'}),false);
         try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"exceeds declared size"); }
+        finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void rejectsZlibShortOutput() throws Exception {
+        File f=fixture("zlib/short.bin",1,5,zlib(new byte[]{'D','A','T','A'}),false);
+        try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"size mismatch"); }
+        finally { Files.deleteIfExists(f.toPath()); }
+    }
+    private static void rejectsZlibBadAdler32() throws Exception {
+        byte[] payload=zlib(new byte[]{'D','A','T','A'});
+        payload[payload.length-1]^=1;
+        File f=fixture("zlib/adler.bin",1,4,payload,false);
+        try(BffArchive a=BffArchive.open(f)){ expectIo(()->a.readEntry(a.getEntries().get(0),null),"invalid zlib"); }
         finally { Files.deleteIfExists(f.toPath()); }
     }
     private static void rejectsZlibTrailingBytes() throws Exception {

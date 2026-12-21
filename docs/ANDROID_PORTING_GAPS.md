@@ -61,7 +61,7 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [x] Build reproducible metadata-only BFF inventory and raw-entry extraction tools.
 - [x] Extract type-0 stored entries and raw type-2 XMem entries with complemented stored-CRC and size checks.
 - [x] Compare all 4,120 XMem entries / 6,391 blocks from seven supplied BFF archives byte-for-byte between the Go decoder and independent OpenAssetTools reference.
-- [ ] Implement and validate type-1 zlib/type-3 Oodle decoding and inventory the complete installation for additional archive variants.
+- [x] Implement bounded type-1 zlib decoding in the Android BFF reader and cover valid, empty, malformed, truncated, size-mismatch, bad-Adler32, and trailing-data streams with synthetic host tests. The seven supplied archive inventories contain stored/XMem entries; no real type-1 sample has yet been verified. Type-3 Oodle decoding and a complete installation inventory remain pending.
 - [ ] Select Android audio output and adapt/replace FMOD-dependent systems.
 - [ ] Map controller input through Android gamepad APIs.
 - [ ] Design optional touch controls and UI scaling.
@@ -75,7 +75,7 @@ The standalone NDK workflow verifies the ARM64 ELF output. A separate workflow p
 - [ ] Verify the Go C-shared decode result on a physical Android device; measure library size, startup cost, peak memory, and throughput.
 - [x] Implement the first Android BFF v3 asset-reader path in the diagnostic app: SAF file import, bounds-checked metadata parsing, type-0 reads, type-2 Go XMem JNI decode, complemented stored-CRC validation, and a bounded 64 MiB decoded-entry LRU cache. Host JVM tests pass against all seven supplied archives; the smallest XMem entry in each archive also decodes end-to-end through Java -> JNI -> Go C-shared.
 - [ ] Verify SAF import and real BFF XMem decode on a physical Android device; profile memory and decode throughput.
-- [ ] Extend the prototype to production asset streaming, async resource lifetime, and additional BFF variants/type-1 zlib/type-3 Oodle.
+- [ ] Extend the prototype to production asset streaming, async resource lifetime, real type-1 archive validation, additional BFF variants, and type-3 Oodle decoding.
 - [ ] Package only original project code and legally distributable dependencies.
 - [ ] Test on real ARM64 devices and multiple GPU vendors.
 - [ ] Record minimum Android API, CPU ISA, Vulkan requirements, memory use, and limitations.
@@ -91,4 +91,4 @@ Before a full Android game build is claimed:
 
 ## Current conclusion
 
-The PC version is now the primary source target. Static inspection confirms the supplied main executable is PE32/x86, identifies a partial static import list, and maps a protection/activation handoff to a zero-fill runtime-state region; runtime values and exact activation behavior remain unknown. The complete dynamic dependency graph and exact game build remain unresolved. All 4,120 type-2 XMem entries in seven supplied BFF archives now pass byte-for-byte comparison between the Go decoder and an independent OpenAssetTools reference (6,391 blocks; zero failures). Type-1 zlib/type-3 Oodle entries and other archive variants remain unverified. The Android NDK/Vulkan probe has verified one physical-device presentation path, and the diagnostic app now has a host-tested BFF v3 reader connected to the Go XMem JNI decoder. The SAF import/decode path has not yet been exercised on a physical Android device; it remains a diagnostic asset-reader prototype, not a production game asset pipeline or game port.
+The PC version is now the primary source target. Static inspection confirms the supplied main executable is PE32/x86, identifies a partial static import list, and maps a protection/activation handoff to a zero-fill runtime-state region; runtime values and exact activation behavior remain unknown. The complete dynamic dependency graph and exact game build remain unresolved. All 4,120 type-2 XMem entries in seven supplied BFF archives now pass byte-for-byte comparison between the Go decoder and an independent OpenAssetTools reference (6,391 blocks; zero failures). Type-1 zlib is implemented and synthetically tested in the Android reader, but no real type-1 entry was found in the seven supplied archive inventories; type-3 Oodle entries and other archive variants remain unverified. The Android NDK/Vulkan probe has verified one physical-device presentation path, and the diagnostic app now has a host-tested BFF v3 reader connected to the Go XMem JNI decoder. The SAF import/decode path has not yet been exercised on a physical Android device; it remains a diagnostic asset-reader prototype, not a production game asset pipeline or game port.
