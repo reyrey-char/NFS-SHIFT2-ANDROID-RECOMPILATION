@@ -2,6 +2,9 @@ package org.nfs2.probe;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.provider.DocumentsContract;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.Bundle;
@@ -27,11 +30,15 @@ import java.util.zip.CRC32;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final int REQUEST_OPEN_BFF = 4102;
     private static final int REQUEST_OPEN_EXE = 4103;
+    private static final int REQUEST_SCAN_FOLDER = 4104;
+    private static final int MAX_SCAN_FILES = 50000;
+    private static final int MAX_SCAN_DIRECTORIES = 10000;
     private static final long MAX_BFF_ARCHIVE_BYTES = 1024L * 1024L * 1024L;
     private final ExecutorService assetExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean activityDestroyed;
     private Button openBffButton;
     private Button openExeButton;
+    private Button scanFolderButton;
     private TextView bffDetails;
     static {
         System.loadLibrary("xmemlzx");
@@ -81,6 +88,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         openExeButton = new Button(this);
         openExeButton.setText("Validate extracted SHIFT2U.exe");
         openExeButton.setOnClickListener(view -> openExePicker());
+        scanFolderButton = new Button(this);
+        scanFolderButton.setText("Scan extracted game folder");
+        scanFolderButton.setOnClickListener(view -> openFolderPicker());
 
         bffDetails = new TextView(this);
         bffDetails.setText("Choose the game ISO directly or an extracted BFF. ISO mode reads one embedded BFF without extracting the whole disc.");
@@ -101,6 +111,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         content.addView(details);
         content.addView(openBffButton);
         content.addView(openExeButton);
+        content.addView(scanFolderButton);
         content.addView(bffDetails);
         content.addView(surfaceDetails);
         content.addView(surfaceView, new LinearLayout.LayoutParams(
@@ -126,6 +137,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         startActivityForResult(intent, REQUEST_OPEN_EXE);
     }
 
+    private void openFolderPicker() {
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_SCAN_FOLDER);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -133,6 +148,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Uri uri = data.getData();
         if (uri == null) {
             bffDetails.setText("Selected document returned no file URI.");
+            return;
+        }
+        if (requestCode == REQUEST_SCAN_FOLDER) {
+            scanFolderButton.setEnabled(false);
+            bffDetails.setText("Scanning selected game folder and subfolders...");
+            assetExecutor.execute(() -> scanGameFolder(uri));
             return;
         }
         if (requestCode == REQUEST_OPEN_EXE) {
@@ -149,6 +170,60 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         openBffButton.setEnabled(false);
         bffDetails.setText("Detecting ISO/BFF and locating an archive...");
         assetExecutor.execute(() -> inspectSelectedBff(uri));
+    }
+
+    /** Recursively inventories an extracted game folder using Android's Storage Access Framework. */
+    private void scanGameFolder(Uri treeUri) {
+        int directories = 0;
+        int files = 0;
+        long totalBytes = 0;
+        java.util.ArrayDeque<Uri> pending = new java.util.ArrayDeque<>();
+        java.util.List<String> executables = new java.util.ArrayList<>();
+        java.util.List<String> archives = new java.util.ArrayList<>();
+        java.util.List<String> libraries = new java.util.ArrayList<>();
+        try {
+            String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+            pending.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId));
+            ContentResolver resolver = getContentResolver();
+            while (!pending.isEmpty()) {
+                Uri directory = pending.removeFirst();
+                if (++directories > MAX_SCAN_DIRECTORIES) throw new IOException("Folder scan directory safety limit reached.");
+                String id = DocumentsContract.getDocumentId(directory);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, id);
+                try (Cursor cursor = resolver.query(children, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE}, null, null, null)) {
+                    if (cursor == null) throw new IOException("Storage provider could not list a folder.");
+                    while (cursor.moveToNext()) {
+                        if (++files > MAX_SCAN_FILES) throw new IOException("Folder scan file safety limit reached.");
+                        String childId = cursor.getString(0);
+                        String name = cursor.getString(1);
+                        String mime = cursor.getString(2);
+                        long size = cursor.isNull(3) ? -1 : cursor.getLong(3);
+                        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                            pending.addLast(DocumentsContract.buildDocumentUriUsingTree(treeUri, childId));
+                            continue;
+                        }
+                        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+                        String item = (name == null ? childId : name) + " (" + size + " bytes)";
+                        if (size > 0) totalBytes += size;
+                        if (lower.endsWith(".exe")) executables.add(item);
+                        else if (lower.endsWith(".bff")) archives.add(item);
+                        else if (lower.endsWith(".dll")) libraries.add(item);
+                    }
+                }
+            }
+            final String report = "Game folder scan: PASS\nDirectories scanned: " + directories + "\nFiles found: " + files + "\nKnown file sizes: " + totalBytes + " bytes\n\nExecutables (" + executables.size() + "):\n" + formatScanList(executables) + "\nBFF archives (" + archives.size() + "):\n" + formatScanList(archives) + "\nDLL libraries (" + libraries.size() + "):\n" + formatScanList(libraries) + "\n\nInventory only; files are not executed. Select SHIFT2U.exe to validate it and a BFF/ISO to test decoding.";
+            runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(report); scanFolderButton.setEnabled(true); } });
+        } catch (Exception error) {
+            final String message = "Game folder scan failed: " + error.getMessage();
+            runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(message); scanFolderButton.setEnabled(true); } });
+        }
+    }
+
+    private static String formatScanList(java.util.List<String> values) {
+        if (values.isEmpty()) return "(none)";
+        StringBuilder out = new StringBuilder();
+        for (String value : values) out.append(" • ").append(value).append('\n');
+        return out.toString();
     }
 
     /** Validate an extracted Windows executable without attempting to execute it on Android. */
