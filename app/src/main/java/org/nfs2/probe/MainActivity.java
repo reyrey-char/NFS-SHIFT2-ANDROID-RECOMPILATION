@@ -3,6 +3,7 @@ package org.nfs2.probe;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -72,11 +73,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         details.setTextSize(15);
 
         openBffButton = new Button(this);
-        openBffButton.setText("Open and validate a BFF v3 archive");
+        openBffButton.setText("Open game ISO or BFF archive");
         openBffButton.setOnClickListener(view -> openBffPicker());
 
         bffDetails = new TextView(this);
-        bffDetails.setText("BFF asset reader: choose a local PC archive to inspect and decode its smallest XMem entry.");
+        bffDetails.setText("Choose the game ISO directly or an extracted BFF. ISO mode reads one embedded BFF without extracting the whole disc.");
         bffDetails.setTextSize(14);
 
         surfaceDetails = new TextView(this);
@@ -123,14 +124,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         openBffButton.setEnabled(false);
-        bffDetails.setText("Copying and validating the selected BFF archive...");
+        bffDetails.setText("Detecting ISO/BFF and locating an archive...");
         assetExecutor.execute(() -> inspectSelectedBff(uri));
     }
 
     private void inspectSelectedBff(Uri uri) {
         File cachedFile = null;
         try {
-            cachedFile = copyBffToCache(uri);
+            cachedFile = resolveBffToCache(uri);
             String result;
             try (BffArchive archive = BffArchive.open(cachedFile)) {
                 BffArchive.Entry selected = null;
@@ -178,6 +179,43 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 cachedFile.delete();
             }
         }
+    }
+
+    /** Accepts a standalone BFF or scans an ISO-9660 image and copies only its largest BFF. */
+    private File resolveBffToCache(Uri uri) throws IOException {
+        byte[] signature = new byte[4];
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new IOException("Unable to open the selected document.");
+            int offset = 0;
+            while (offset < signature.length) {
+                int count = input.read(signature, offset, signature.length - offset);
+                if (count < 0) break;
+                if (count > 0) offset += count;
+            }
+            if (offset == 4 && signature[0] == 0x20 && signature[1] == 'K'
+                    && signature[2] == 'A' && signature[3] == 'P') return copyBffToCache(uri);
+        }
+        ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r");
+        if (descriptor == null) throw new IOException("Unable to open a seekable ISO document.");
+        File cached = new File(getCacheDir(), "iso-bff-" + System.nanoTime() + ".bff");
+        boolean copied = false;
+        try (Iso9660Reader iso = new Iso9660Reader(descriptor)) {
+            java.util.List<Iso9660Reader.BffFile> candidates = iso.findBffFiles();
+            if (candidates.isEmpty()) throw new IOException("No .bff files found in this ISO-9660 image. UDF-only images are not supported yet.");
+            Iso9660Reader.BffFile selected = candidates.get(0);
+            if (selected.size > MAX_BFF_ARCHIVE_BYTES) throw new IOException("Largest BFF in ISO exceeds the 1 GiB safety limit: " + selected.path);
+            iso.copyBff(selected, cached);
+            copied = true;
+            runOnUiThread(() -> {
+                if (!activityDestroyed) bffDetails.setText("ISO-9660: found " + candidates.size() + " BFF file(s).\n"
+                        + "Reading largest archive directly: " + selected.path + "\n"
+                        + "Validating BFF v3 and decoding its smallest XMem entry...");
+            });
+        } catch (IOException | RuntimeException error) {
+            if (copied) cached.delete();
+            throw error;
+        }
+        return cached;
     }
 
     private File copyBffToCache(Uri uri) throws IOException {
