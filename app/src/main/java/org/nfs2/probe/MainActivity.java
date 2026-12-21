@@ -33,6 +33,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int MAX_SCAN_FILES = 50000;
     private static final int MAX_SCAN_DIRECTORIES = 10000;
     private static final long MAX_BFF_ARCHIVE_BYTES = 1024L * 1024L * 1024L;
+    private static final long MAX_DIAGNOSTIC_ZLIB_BYTES = 16L * 1024L * 1024L;
     private final ExecutorService assetExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean activityDestroyed;
     private Button openBffButton;
@@ -234,10 +235,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             String result;
             try (BffArchive archive = BffArchive.open(cachedFile)) {
                 BffArchive.Entry selected = null;
+                BffArchive.Entry selectedZlib = null;
+                int zlibEntryCount = 0;
+                int oversizedZlibEntryCount = 0;
                 for (BffArchive.Entry entry : archive.getEntries()) {
                     if (entry.getCompressionType() == 2 && entry.getUncompressedSize() > 0
                             && (selected == null || entry.getUncompressedSize() < selected.getUncompressedSize())) {
                         selected = entry;
+                    } else if (entry.getCompressionType() == 1) {
+                        zlibEntryCount++;
+                        if (entry.getUncompressedSize() <= MAX_DIAGNOSTIC_ZLIB_BYTES) {
+                            if (selectedZlib == null
+                                    || entry.getUncompressedSize() < selectedZlib.getUncompressedSize()) {
+                                selectedZlib = entry;
+                            }
+                        } else {
+                            oversizedZlibEntryCount++;
+                        }
                     }
                 }
                 if (selected == null) {
@@ -246,6 +260,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 byte[] decoded = archive.readEntry(selected, MainActivity::decodeXMemEntry);
                 CRC32 outputCrc = new CRC32();
                 outputCrc.update(decoded);
+                String zlibReport;
+                if (zlibEntryCount == 0) {
+                    zlibReport = "Type-1 zlib entries: none in this archive.";
+                } else if (selectedZlib == null) {
+                    zlibReport = "Type-1 zlib entries: " + zlibEntryCount
+                            + " found; all exceed the 16 MiB diagnostic decode limit.";
+                } else {
+                    try {
+                        byte[] zlibDecoded = archive.readEntry(selectedZlib, null);
+                        CRC32 zlibCrc = new CRC32();
+                        zlibCrc.update(zlibDecoded);
+                        zlibReport = "Smallest bounded zlib entry: " + selectedZlib.getName() + "\n"
+                                + "Stored bytes: " + selectedZlib.getCompressedSize() + "\n"
+                                + "Decoded bytes: " + zlibDecoded.length + "\n"
+                                + String.format(Locale.US, "Stored CRC32: %08x (verified)\n", selectedZlib.getStoredCrc32())
+                                + String.format(Locale.US, "Decoded CRC32: %08x\n", zlibCrc.getValue())
+                                + "Java zlib decode: PASS";
+                    } catch (IOException zlibError) {
+                        zlibReport = "Type-1 zlib decode failed: " + zlibError.getMessage();
+                    }
+                    if (oversizedZlibEntryCount > 0) {
+                        zlibReport += "\nSkipped oversized zlib entries: " + oversizedZlibEntryCount;
+                    }
+                }
                 result = "BFF v3 metadata: PASS\n"
                         + "Entries: " + archive.getEntryCount() + "\n"
                         + "Compression counts: " + archive.getCompressionCounts() + "\n\n"
@@ -254,7 +292,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                         + "Decoded bytes: " + decoded.length + "\n"
                         + String.format(Locale.US, "Stored CRC32: %08x (verified)\n", selected.getStoredCrc32())
                         + String.format(Locale.US, "Decoded CRC32: %08x\n", outputCrc.getValue())
-                        + "Go XMem C-shared decode: PASS";
+                        + "Go XMem C-shared decode: PASS\n\n"
+                        + zlibReport;
             }
             final String report = result;
             runOnUiThread(() -> {
