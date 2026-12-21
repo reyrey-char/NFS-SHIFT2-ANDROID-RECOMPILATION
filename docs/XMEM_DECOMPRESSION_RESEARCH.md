@@ -1,6 +1,6 @@
 # XMem decompression research for Shift 2 BFF
 
-**Status:** source-path analysis plus private-sample diagnostic runs. No decoder has yet passed the BFF CRC acceptance gate.
+**Status:** the pinned Go XMem/LZX decoder now matches an independent OpenAssetTools reference byte-for-byte for all 4,120 type-2 entries in seven supplied v3 BFF archives. BFF index CRCs validate stored compressed input, not decoded output. Android runtime integration and other archive variants remain unverified.
 
 ## What the Shift-family extraction script does
 
@@ -44,7 +44,7 @@ This is a useful native LZX dependency and build reference, but **not a drop-in 
 3. Establish LZX window/partition parameters and whether each entry is an independent stream.
 4. Add bounded input/output handling and checked arithmetic; never trust BFF sizes without caps.
 5. Apply the 16-byte input padding only in a private zero-filled buffer.
-6. Verify exact decompressed output length and CRC32 for multiple entries from both archives.
+6. Verify the complemented stored-input CRC32, exact decoded output length, and byte-for-byte output against an independent decoder across multiple entries.
 7. Test malformed/truncated streams and oversized output declarations.
 8. Confirm dependency licensing is compatible with the Android distribution.
 
@@ -400,3 +400,60 @@ build/xmem_lzx_harness \
 Repeat for Cobra with its original `.xmem` input and expected size 1,371,328. Compare both CRCs to the BFF targets. Also run a no-extra-padding variant if the 16-byte-padding run fails. Preserve all previous outputs.
 
 Primary source inspected: [QuickBMS unmspack.c](https://github.com/littlebigbug/quickbms/blob/master/src/compression/unmspack.c) (`appDecompressLZX_read`, `appDecompressLZX`) and [QuickBMS unz.c](https://github.com/littlebigbug/quickbms/blob/master/src/unz.c) (`unxmemlzx`). QuickBMS is GPL-2.0; this project uses only the observed format/behavior as a reference and does not copy its source code.
+
+
+## Re-audit of user-supplied raw samples (2026-12-16)
+
+The two attached raw files were parsed independently from byte offset 0 through EOF. The correct extended-block layout is a five-byte header, followed by the declared compressed payload, followed by a five-byte trailer. An earlier inspection mistakenly read the first five bytes *after the header* as the trailer; those bytes are actually the beginning of the compressed payload. That mistaken interpretation is withdrawn.
+
+| Sample | Input bytes | Blocks | Declared output | Final compressed payload | Final trailer |
+|---|---:|---:|---:|---:|---|
+| Alpental SGB | 212,732 | 33 | 1,061,564 | 1,968 bytes | `0000000000` |
+| AC Cobra 427 FSB | 1,010,178 | 42 | 1,371,328 | 18,534 bytes | `0000000000` |
+
+Both files are consumed exactly by the candidate framing parser, including the final five-byte zero trailer. The five-byte trailer is preserved as framing metadata by the Go validator and is not passed to the LZX decoder. The earlier non-zero values `4c71c8841d` and `f38156bb02` are compressed payload prefixes, not trailers.
+
+**Historical note:** this 2026-12-16 statement used the wrong CRC scope and is superseded by the 2026-12-17 findings below. BFF index CRCs cover stored compressed input, not decoded output.
+
+
+## Full seven-archive byte-for-byte validation (2026-12-17)
+
+This section supersedes earlier two-sample-only acceptance statements and any comparison of decoded-output CRCs directly against BFF index CRCs.
+
+## Result
+
+**4,120 / 4,120 XMem entries byte-identical.**
+
+The repository Go decoder (Go 1.26.12, pinned MIT go-lzx v1.0.0, 17-bit LZX window, Intel/E8 disabled) decoded every type-2 entry. Each output was compared byte-for-byte against a separately built OpenAssetTools LZX reference at commit e1e410b13757eaf7eb5fa8fce69d08928da4bab1.
+
+| Archive | XMem entries | Blocks compared | Output bytes | Ordered output digest |
+|---|---:|---:|---:|---|
+| AC_Cobra_427.bff | 129 | 403 | 10,364,986 | 210b35e5b1e007253e70368d257762df6caf091b7b62176aa27cc9cdfbcfb365 |
+| AUDIOMOVIES.bff | 33 | 90 | 2,400,888 | 37e71637c1059cdfa8bd6c1f7a2ab43858007361edcf77e95c21a34787520113 |
+| Alpental.bff | 1,023 | 1,143 | 10,277,269 | e812b915ccb723fff54178d6c8c240907884f9da9e67d00a4da22315b3677db0 |
+| MenuSetup.bff | 31 | 170 | 4,800,469 | 8a5d29768833f41f4e014d96f47481f940836dde3a0fb5393bbd100e0e3994b9 |
+| MenuTextures.bff | 48 | 810 | 25,355,901 | b76fe75dbfaa8a5ea8cadc9637aba7aec66cbc2c4769aceb62a81018fb260868 |
+| Menu_Background.bff | 27 | 315 | 9,553,216 | 7034e04a0443e7a33ffc9327ca180c66be9b98d4c859b05ee7f3607bc88eb948 |
+| Shaders.bff | 2,829 | 3,460 | 66,027,728 | a53485fa060392017959b2865dd688a8c5299e82cc7c9b075c63dc995b66f950 |
+| **Total** | **4,120** | **6,391** | **128,780,457** | — |
+
+**Failures:** zero. For every entry, the Go CLI verified the BFF index's complemented IEEE CRC32 against the complete stored compressed XMem entry; both decoders reported the same block count; both outputs had the BFF-declared size; and the complete output byte arrays were identical.
+
+The per-archive ordered digest is computed in BFF entry-index order by updating SHA-256 with each XMem entry's little-endian 32-bit entry index, little-endian 32-bit decoded length, and complete decoded output bytes. It is a reproducibility fingerprint, not a checksum stored in the BFF.
+
+## Decoder independence and method
+
+The project decoder uses the pinned MIT go-lzx ChunkDecoder. The reference uses OpenAssetTools' separately implemented LZX decoder, with one persistent LZX state per entry and a fresh bit reader for each XMem payload. The reference source and GPL-2.0-or-later license were kept outside the repository; no OpenAssetTools source or binary is vendored.
+
+The local comparison process extracted each raw type-2 payload from the supplied BFF, ran both decoders with the BFF-declared output size, and compared the resulting files. The Go CLI also received the BFF stored CRC value as its expected input CRC. No input archive or decoded asset was uploaded to GitHub or committed.
+
+## CRC scope correction
+
+The BFF index CRC is the one's complement of IEEE CRC32 over the complete stored compressed XMem entry. It is not the CRC32 of the decompressed output. Earlier experiments that compared decoded-output CRCs directly with BFF index CRC values used the wrong checksum scope; those apparent CRC mismatches do not indicate decoder failure. The separate stored-input CRC check and independent byte-for-byte output comparison are the correct validation layers.
+
+## Limits and next gate
+
+This establishes byte-for-byte compatibility for all type-2 XMem entries in these seven supplied v3 archives. It does not prove compatibility with other BFF versions, flags, platforms, game editions, or unprovided archives; support for type-1 zlib/type-3 Oodle entries; or Android-native decoder integration and game runtime compatibility.
+
+The next asset gate is additional archive/build coverage and a decision on how to integrate a compatible decoder into the Android runtime without importing the GPL reference implementation.
+

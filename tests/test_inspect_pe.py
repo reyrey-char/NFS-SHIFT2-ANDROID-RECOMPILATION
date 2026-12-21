@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from scripts.inspect_pe import PEFormatError, parse_pe
+from scripts.inspect_pe import PEFormatError, calculate_entropy, find_embedded_dll_candidates, parse_pe
 
 
 def make_pe32_with_import() -> bytes:
@@ -19,6 +19,7 @@ def make_pe32_with_import() -> bytes:
     struct.pack_into("<II", data, opt + 96 + 8, 0x1000, 40)
     sec = opt + 224
     struct.pack_into("<8sIIII", data, sec, b".rdata", 0x200, 0x1000, 0x200, 0x200)
+    struct.pack_into("<I", data, sec + 36, 0x60000040)
     # Import descriptor at RVA 0x1000 -> raw 0x200.
     struct.pack_into("<IIIII", data, 0x200, 0x1060, 0, 0, 0x1040, 0x1060)
     data[0x240:0x24D] = b"KERNEL32.dll\0"
@@ -29,6 +30,43 @@ def make_pe32_with_import() -> bytes:
 
 
 class ParsePETests(unittest.TestCase):
+    def test_calculates_entropy(self):
+        self.assertEqual(calculate_entropy(bytes(range(256))), 8.0)
+        self.assertEqual(calculate_entropy(b"A" * 64), 0.0)
+        self.assertEqual(calculate_entropy(b""), 0.0)
+
+    def test_rejects_section_raw_data_out_of_bounds(self):
+        data = bytearray(make_pe32_with_import())
+        section = 0x98 + 224
+        struct.pack_into("<I", data, section + 16, 0x400)
+        with self.assertRaises(PEFormatError):
+            parse_pe(bytes(data))
+
+    def test_reads_section_permission_flags(self):
+        data = bytearray(make_pe32_with_import())
+        section = 0x98 + 224
+        struct.pack_into("<I", data, section + 36, 0xE0000020)
+        result = parse_pe(bytes(data))
+        self.assertEqual(result["sections"][0]["characteristics"], "0xE0000020")
+        self.assertTrue(result["sections"][0]["contains_code"])
+        self.assertTrue(result["sections"][0]["executable"])
+        self.assertTrue(result["sections"][0]["readable"])
+        self.assertTrue(result["sections"][0]["writable"])
+        self.assertGreater(result["sections"][0]["entropy_bits_per_byte"], 0.0)
+
+    def test_finds_ascii_and_utf16le_dll_name_candidates(self):
+        data = b"prefix\0plugin32.dll\0\0" + "codec-helper.dll".encode("utf-16le")
+        candidates = find_embedded_dll_candidates(data)
+        self.assertEqual({(item["name"], item["encoding"]) for item in candidates},
+                         {("plugin32.dll", "ascii"), ("codec-helper.dll", "utf-16le")})
+
+    def test_marks_statically_imported_dll_candidates(self):
+        data = make_pe32_with_import() + b"\0plugin32.dll\0"
+        result = parse_pe(data)
+        candidates = {item["name"].casefold(): item for item in result["embedded_dll_candidates"]}
+        self.assertTrue(candidates["kernel32.dll"]["statically_imported"])
+        self.assertFalse(candidates["plugin32.dll"]["statically_imported"])
+
     def test_reads_pe32_architecture_and_imports(self):
         result = parse_pe(make_pe32_with_import())
         self.assertEqual(result["format"], "PE32")

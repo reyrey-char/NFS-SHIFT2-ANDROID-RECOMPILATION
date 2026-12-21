@@ -5,18 +5,22 @@ on:
     branches: ["main"]
     paths:
       - "android/**"
+      - "tools/xmemlzx/**"
+      - "scripts/build_android_xmem_decoder.sh"
       - ".github/workflows/android-ndk-probe.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "android/**"
+      - "tools/xmemlzx/**"
+      - "scripts/build_android_xmem_decoder.sh"
       - ".github/workflows/android-ndk-probe.yml"
   workflow_dispatch:
 
 # Keep NDK validation independent from the APK and scaffold workflows.
 concurrency:
   group: android-ndk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -54,6 +58,14 @@ jobs:
           sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
           test -f "$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
 
+      - name: Set up Go 1.26.12
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.12"
+
+      - name: Build Go XMem decoder for Android ARM64
+        run: scripts/build_android_xmem_decoder.sh
+
       - name: Configure Android ARM64 build
         shell: bash
         run: |
@@ -63,7 +75,8 @@ jobs:
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-24 \
             -DANDROID_STL=c++_static \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release \
+            -DNFS2_ENABLE_GO_XMEM_DECODER=ON
 
       - name: Compile and link native library
         run: cmake --build build/android-arm64 --config Release --parallel 2
@@ -75,13 +88,25 @@ jobs:
           LIB="build/android-arm64/libnfs2_android_probe.so"
           test -s "$LIB"
           file "$LIB"
-          readelf -h "$LIB" | grep -q "ELF64"
-          readelf -h "$LIB" | grep -q "AArch64"
-          echo "NDK compile/link smoke test passed. This is not an APK or game build."
+          readelf -h "$LIB" > build/android-arm64/probe-header.txt
+          grep -q "ELF64" build/android-arm64/probe-header.txt
+          grep -q "AArch64" build/android-arm64/probe-header.txt
+          XMEM_LIB="app/src/main/jniLibs/arm64-v8a/libxmemlzx.so"
+          test -s "$XMEM_LIB"
+          file "$XMEM_LIB"
+          readelf -h "$XMEM_LIB" > build/android-arm64/xmem-header.txt
+          grep -q "AArch64" build/android-arm64/xmem-header.txt
+          readelf -d "$XMEM_LIB" > build/android-arm64/xmem-dynamic.txt
+          grep -q "SONAME.*libxmemlzx.so" build/android-arm64/xmem-dynamic.txt
+          readelf -d "$LIB" > build/android-arm64/probe-dynamic.txt
+          grep -q "libxmemlzx.so" build/android-arm64/probe-dynamic.txt
+          echo "NDK and Go c-shared compile/link smoke tests passed. This is not a game build."
 
       - name: Upload probe library
         uses: actions/upload-artifact@v4
         with:
           name: android-arm64-ndk-probe
-          path: build/android-arm64/libnfs2_android_probe.so
+          path: |
+            build/android-arm64/libnfs2_android_probe.so
+            app/src/main/jniLibs/arm64-v8a/libxmemlzx.so
           if-no-files-found: error
