@@ -46,28 +46,34 @@ final class Iso9660Reader implements Closeable {
         this.stream = new FileInputStream(descriptor.getFileDescriptor());
         this.channel = stream.getChannel();
         this.length = channel.size();
-        if (length < 17L * SECTOR) throw new IOException("ISO is too small to contain an ISO-9660 volume descriptor.");
-        Descriptor primary = null;
-        Descriptor supplementary = null;
-        for (int sector = 16; sector < 80; sector++) {
-            byte[] block = read((long) sector * SECTOR, SECTOR);
-            if (block[1] != 'C' || block[2] != 'D' || block[3] != '0'
-                    || block[4] != '0' || block[5] != '1' || block[6] != 1) break;
-            int type = block[0] & 255;
-            if (type == 1 && primary == null) primary = descriptor(block, false);
-            if (type == 2 && supplementary == null
-                    && block[88] == '%' && block[89] == '/' && (block[90] == '@' || block[90] == 'C' || block[90] == 'E')) {
-                supplementary = descriptor(block, true);
+        try {
+            if (length < 17L * SECTOR) throw new IOException("ISO is too small to contain an ISO-9660 volume descriptor.");
+            Descriptor primary = null;
+            Descriptor supplementary = null;
+            for (int sector = 16; sector < 80; sector++) {
+                byte[] block = read((long) sector * SECTOR, SECTOR);
+                if (block[1] != 'C' || block[2] != 'D' || block[3] != '0'
+                        || block[4] != '0' || block[5] != '1' || block[6] != 1) break;
+                int type = block[0] & 255;
+                if (type == 1 && primary == null) primary = descriptor(block, false);
+                if (type == 2 && supplementary == null
+                        && block[88] == '%' && block[89] == '/' && (block[90] == '@' || block[90] == 'C' || block[90] == 'E')) {
+                    supplementary = descriptor(block, true);
+                }
+                if (type == 255) break;
             }
-            if (type == 255) break;
+            Descriptor chosen = supplementary != null ? supplementary : primary;
+            if (chosen == null) throw new IOException("ISO-9660 primary volume descriptor not found (UDF-only images are not supported yet).");
+            if (chosen.volumeBytes < 17L * SECTOR || chosen.volumeBytes > length)
+                throw new IOException("ISO volume size is invalid or exceeds the selected document.");
+            this.volumeBytes = chosen.volumeBytes;
+            this.joliet = chosen.joliet;
+            this.root = chosen.root;
+        } catch (IOException | RuntimeException failure) {
+            try { stream.close(); } catch (IOException closeFailure) { failure.addSuppressed(closeFailure); }
+            try { descriptor.close(); } catch (IOException closeFailure) { failure.addSuppressed(closeFailure); }
+            throw failure;
         }
-        Descriptor chosen = supplementary != null ? supplementary : primary;
-        if (chosen == null) throw new IOException("ISO-9660 primary volume descriptor not found (UDF-only images are not supported yet).");
-        if (chosen.volumeBytes <= 0 || chosen.volumeBytes > length)
-            throw new IOException("ISO volume size is invalid or exceeds the selected document.");
-        this.volumeBytes = chosen.volumeBytes;
-        this.joliet = chosen.joliet;
-        this.root = chosen.root;
     }
 
     private final Record root;
@@ -154,8 +160,9 @@ final class Iso9660Reader implements Closeable {
     }
 
     private byte[] read(long offset, int size) throws IOException {
-        if (offset < 0 || size < 0 || offset > volumeBytesOrFile() || size > volumeBytesOrFile() - offset)
-            throw new IOException("ISO read is outside document bounds.");
+        long limit = volumeBytesOrFile();
+        if (offset < 0 || size < 0 || offset > limit || size > limit - offset)
+            throw new IOException("ISO read is outside volume bounds.");
         ByteBuffer buffer = ByteBuffer.allocate(size);
         long position = offset;
         while (buffer.hasRemaining()) {
@@ -165,7 +172,9 @@ final class Iso9660Reader implements Closeable {
         }
         return buffer.array();
     }
-    private long volumeBytesOrFile() { return length; }
+    // During descriptor discovery volumeBytes is not initialized yet; afterward
+    // every directory read is constrained to the logical ISO volume, not file padding.
+    private long volumeBytesOrFile() { return volumeBytes > 0 ? volumeBytes : length; }
 
     private static Record parseRecord(byte[] data, int offset, int available, boolean isJoliet) throws IOException {
         int recordLength = data[offset] & 255;
