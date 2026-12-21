@@ -13,6 +13,7 @@ public final class Iso9660ReaderHostTest {
     public static void main(String[] args) throws Exception {
         acceptsValidEmptyRoot();
         rejectsDirectoryOutsideLogicalVolume();
+        closesDescriptorWhenConstructionFails();
         System.out.println("ISO-9660 host tests passed.");
     }
 
@@ -34,6 +35,20 @@ public final class Iso9660ReaderHostTest {
         try (RandomAccessFile file = new RandomAccessFile(image, "r");
              Iso9660Reader reader = new Iso9660Reader(new ParcelFileDescriptor(file.getFD()))) {
             expectIo(reader::findBffFiles, "directory outside logical volume");
+        } finally {
+            Files.deleteIfExists(image.toPath());
+        }
+    }
+
+    private static void closesDescriptorWhenConstructionFails() throws Exception {
+        File image = File.createTempFile("nfs2-iso-invalid-", ".iso");
+        try {
+            Files.write(image.toPath(), new byte[SECTOR]);
+            try (RandomAccessFile file = new RandomAccessFile(image, "r")) {
+                ParcelFileDescriptor descriptor = new ParcelFileDescriptor(file.getFD());
+                expectIo(() -> new Iso9660Reader(descriptor), "undersized ISO");
+                check(descriptor.isClosed(), "constructor failure must close the parcel descriptor");
+            }
         } finally {
             Files.deleteIfExists(image.toPath());
         }
