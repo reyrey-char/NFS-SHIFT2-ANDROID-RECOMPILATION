@@ -82,7 +82,7 @@ The primary source target is now **Need for Speed: Shift 2 Unleashed (PC)** and 
 - [x] Build and link the Go XMem decoder as an Android ARM64 C-shared library; JNI synthetic XMem/LZX sample is included, and Android NDK + APK CI both pass.
 - [ ] Verify the Go C-shared decode result on a physical Android ARM64 device; measure library size, startup cost, peak memory, and throughput.
 - [x] Implement the first Android BFF v3 asset-reader path: Storage Access Framework import, bounds-checked metadata/index parsing, type-0 reads, type-2 XMem JNI decode, stored-CRC verification, and a bounded 64 MiB decoded-entry LRU cache. End-to-end host JVM tests decode the smallest XMem entry from all seven supplied archives through Java -> JNI -> Go C-shared; physical-device execution and production streaming remain pending.
-- [x] Add synthetic ISO-9660 host-JVM tests for a valid empty root directory and a root directory extent outside the declared logical volume; the shared Java/JNI host test script passed in XMem LZX CI on commit `36d9d45`.
+- [x] Add synthetic ISO-9660 host-JVM tests for a valid empty root directory, a root directory extent outside the declared logical volume, and descriptor cleanup after constructor failure; the shared Java/JNI host test script passed in XMem LZX CI on commit `72280c1`.
 - [x] Create a logical device/swapchain and submit/present a clear-color test frame in the diagnostic probe.
 - [x] Rebuild Vulkan presentation resources after surface-size changes, surface recreation, and Activity resume (implementation complete; physical-device verification pending).
 - [x] Validate one clear-color frame presentation on physical Android hardware (`vkQueuePresentKHR` returned `VK_SUCCESS`).

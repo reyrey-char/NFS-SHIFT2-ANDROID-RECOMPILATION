@@ -101,6 +101,14 @@ The ZIP contains eight localized `GDFBinary.*.dll` files and `activation.x86.dll
 | `GDFBinary.ru.dll` | 887,568 | `f5a7375f21472540dddbd391a05daf11a79228da4303de9b321edd8f0ac3cf24` |
 | `activation.x86.dll` | 2,010,096 | `769decd6ea496d017eb9da065b07b999c08aee2a258f4d6f26efcdb5e5c212bb` |
 
+### Additional PE detail from the supplied DLL bundle
+
+A second read-only pass with GNU `objdump` 2.44 compared the section layout and import tables of all nine extracted DLLs. The eight localized GDFBinary modules share the same PE32 machine type, image base (`0x10000000`), entry-point RVA (`0x122B`), section layout, and byte-identical raw `.text`, `.data`, and `.reloc` sections. Their `.rdata` and `.rsrc` sections differ, consistent with localized metadata/resources layered over a shared code image; this is not proof that the files are interchangeable. Each imports Kernel32 only and has no export table. The import set includes thread/process identity, TLS, heap, synchronization, locale/environment, timing, dynamic-library, console, and exception/runtime support APIs.
+
+The activation DLL has eight import descriptors: Kernel32 (including `CompareStringW`), User32 (`MessageBoxA`), Shell32 (`SHGetFolderPathA`), Ole32 (`CoCreateInstance`), OleAut32 ordinal 2, Ws2_32 ordinal 111, Advapi32 (`DeregisterEventSource`), and a second case-variant Kernel32 descriptor (`VirtualProtect`, `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`). Its two exports are ordinal-only; the export names are absent. The ordinal imports remain unresolved and should not be guessed from their numbers.
+
+These findings narrow the supplied bundle's static dependency surface but do not establish which GDF language module or activation exports are reached in a normal game launch. They also do not resolve the full game installation's missing modules or the runtime-loaded module graph.
+
 ## Seven BFF archives and XMem framing
 
 All seven archives passed v3 metadata bounds/name/payload validation. No payload overlaps were found. Every XMem entry passed framing checks; its declared block output total matched the BFF uncompressed size, and the complemented IEEE CRC32 of its stored bytes matched the BFF index CRC.
