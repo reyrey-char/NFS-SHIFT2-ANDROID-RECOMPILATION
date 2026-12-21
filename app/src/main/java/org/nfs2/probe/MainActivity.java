@@ -79,7 +79,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         openBffButton.setOnClickListener(view -> openBffPicker());
 
         openExeButton = new Button(this);
-        openExeButton.setText("Select extracted SHIFT2U.exe");
+        openExeButton.setText("Validate extracted SHIFT2U.exe");
         openExeButton.setOnClickListener(view -> openExePicker());
 
         bffDetails = new TextView(this);
@@ -159,7 +159,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             readFully(input, dos, 0, dos.length);
             if (dos[0] != 'M' || dos[1] != 'Z') throw new IOException("Selected file has no DOS MZ signature; choose SHIFT2U.exe.");
             long peOffset = (dos[0x3c] & 255L) | ((dos[0x3d] & 255L) << 8) | ((dos[0x3e] & 255L) << 16) | ((dos[0x3f] & 255L) << 24);
-            if (peOffset > 16L * 1024 * 1024) throw new IOException("PE header offset is outside the supported safety bound.");
+            if (peOffset < dos.length || peOffset > 16L * 1024 * 1024) throw new IOException("PE header offset is outside the supported safety bound.");
             long remaining = peOffset - dos.length;
             while (remaining > 0) {
                 long skipped = input.skip(remaining);
