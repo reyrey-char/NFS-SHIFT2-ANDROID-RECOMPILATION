@@ -29,7 +29,6 @@ import java.util.zip.CRC32;
 
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final int REQUEST_OPEN_BFF = 4102;
-    private static final int REQUEST_OPEN_EXE = 4103;
     private static final int REQUEST_SCAN_FOLDER = 4104;
     private static final int MAX_SCAN_FILES = 50000;
     private static final int MAX_SCAN_DIRECTORIES = 10000;
@@ -37,7 +36,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final ExecutorService assetExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean activityDestroyed;
     private Button openBffButton;
-    private Button openExeButton;
     private Button scanFolderButton;
     private TextView bffDetails;
     static {
@@ -82,18 +80,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         details.setTextSize(15);
 
         openBffButton = new Button(this);
-        openBffButton.setText("Open game ISO or BFF archive");
+        openBffButton.setText("Select NFS SHIFT 2 ISO");
         openBffButton.setOnClickListener(view -> openBffPicker());
 
-        openExeButton = new Button(this);
-        openExeButton.setText("Validate extracted SHIFT2U.exe");
-        openExeButton.setOnClickListener(view -> openExePicker());
         scanFolderButton = new Button(this);
         scanFolderButton.setText("Scan extracted game folder");
         scanFolderButton.setOnClickListener(view -> openFolderPicker());
 
         bffDetails = new TextView(this);
-        bffDetails.setText("Choose the game ISO directly or an extracted BFF. ISO mode reads one embedded BFF without extracting the whole disc.");
+        bffDetails.setText("Choose one of two sources: the original game ISO, or the extracted game folder (including ZIP-extracted contents). Folder scan finds SHIFT2U.exe, DLLs and BFF archives automatically.");
         bffDetails.setTextSize(14);
 
         surfaceDetails = new TextView(this);
@@ -110,7 +105,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         content.addView(title);
         content.addView(details);
         content.addView(openBffButton);
-        content.addView(openExeButton);
         content.addView(scanFolderButton);
         content.addView(bffDetails);
         content.addView(surfaceDetails);
@@ -130,13 +124,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         startActivityForResult(intent, REQUEST_OPEN_BFF);
     }
 
-    private void openExePicker() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        startActivityForResult(intent, REQUEST_OPEN_EXE);
-    }
-
     private void openFolderPicker() {
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_SCAN_FOLDER);
     }
@@ -154,12 +141,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             scanFolderButton.setEnabled(false);
             bffDetails.setText("Scanning selected game folder and subfolders...");
             assetExecutor.execute(() -> scanGameFolder(uri));
-            return;
-        }
-        if (requestCode == REQUEST_OPEN_EXE) {
-            openExeButton.setEnabled(false);
-            bffDetails.setText("Checking extracted SHIFT2U.exe PE headers...");
-            assetExecutor.execute(() -> inspectSelectedExe(uri));
             return;
         }
         if (requestCode != REQUEST_OPEN_BFF) return;
@@ -211,7 +192,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     }
                 }
             }
-            final String report = "Game folder scan: PASS\nDirectories scanned: " + directories + "\nFiles found: " + files + "\nKnown file sizes: " + totalBytes + " bytes\n\nExecutables (" + executables.size() + "):\n" + formatScanList(executables) + "\nBFF archives (" + archives.size() + "):\n" + formatScanList(archives) + "\nDLL libraries (" + libraries.size() + "):\n" + formatScanList(libraries) + "\n\nInventory only; files are not executed. Select SHIFT2U.exe to validate it and a BFF/ISO to test decoding.";
+            final String report = "Game folder scan: PASS\nDirectories scanned: " + directories + "\nFiles found: " + files + "\nKnown file sizes: " + totalBytes + " bytes\n\nExecutables (" + executables.size() + "):\n" + formatScanList(executables) + "\nBFF archives (" + archives.size() + "):\n" + formatScanList(archives) + "\nDLL libraries (" + libraries.size() + "):\n" + formatScanList(libraries) + "\n\nSHIFT2U.exe and its related files are inventoried together. This scan does not execute the EXE; ISO selection performs BFF/XMem validation.";
             runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(report); scanFolderButton.setEnabled(true); } });
         } catch (Exception error) {
             final String message = "Game folder scan failed: " + error.getMessage();
@@ -226,41 +207,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return out.toString();
     }
 
-    /** Validate an extracted Windows executable without attempting to execute it on Android. */
-    private void inspectSelectedExe(Uri uri) {
-        try (InputStream input = getContentResolver().openInputStream(uri)) {
-            if (input == null) throw new IOException("Unable to open the selected executable.");
-            byte[] dos = new byte[64];
-            readFully(input, dos, 0, dos.length);
-            if (dos[0] != 'M' || dos[1] != 'Z') throw new IOException("Selected file has no DOS MZ signature; choose SHIFT2U.exe.");
-            long peOffset = (dos[0x3c] & 255L) | ((dos[0x3d] & 255L) << 8) | ((dos[0x3e] & 255L) << 16) | ((dos[0x3f] & 255L) << 24);
-            if (peOffset < dos.length || peOffset > 16L * 1024 * 1024) throw new IOException("PE header offset is outside the supported safety bound.");
-            long remaining = peOffset - dos.length;
-            while (remaining > 0) {
-                long skipped = input.skip(remaining);
-                if (skipped <= 0) { if (input.read() < 0) throw new IOException("Unexpected end of executable before PE header."); skipped = 1; }
-                remaining -= skipped;
-            }
-            byte[] header = new byte[26];
-            readFully(input, header, 0, header.length);
-            if (header[0] != 'P' || header[1] != 'E' || header[2] != 0 || header[3] != 0) throw new IOException("Invalid PE signature.");
-            int machine = (header[4] & 255) | ((header[5] & 255) << 8);
-            int magic = (header[24] & 255) | ((header[25] & 255) << 8);
-            String architecture = machine == 0x014c ? "x86-32 (I386)" : machine == 0x8664 ? "x86-64 (AMD64)" : String.format(Locale.US, "unknown 0x%04x", machine);
-            String format = magic == 0x010b ? "PE32" : magic == 0x020b ? "PE32+" : String.format(Locale.US, "unknown 0x%04x", magic);
-            if (machine != 0x014c || magic != 0x010b) throw new IOException("Found " + architecture + ", " + format + "; expected original x86-32 PE32 game executable.");
-            final String report = "Executable validation: PASS\nSelected: " + uri.getLastPathSegment() + "\nFormat: " + format + "\nArchitecture: " + architecture + "\nPE header offset: " + peOffset + "\n\nThis confirms the extracted executable is x86-32 PE32. It does not launch the game yet.\nValidate game assets separately with the ISO/BFF button.";
-            runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(report); openExeButton.setEnabled(true); } });
-        } catch (Exception error) {
-            final String message = "EXE validation failed: " + error.getMessage();
-            runOnUiThread(() -> { if (!activityDestroyed) { bffDetails.setText(message); openExeButton.setEnabled(true); } });
-        }
-    }
-
-    private static void readFully(InputStream input, byte[] buffer, int offset, int length) throws IOException {
-        int done = 0;
-        while (done < length) { int count = input.read(buffer, offset + done, length - done); if (count < 0) throw new IOException("Unexpected end of executable."); if (count > 0) done += count; }
-    }
     private void inspectSelectedBff(Uri uri) {
         File cachedFile = null;
         try {
@@ -374,7 +320,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             if (signature[0] != 0x20 || signature[1] != 'K'
                     || signature[2] != 'A' || signature[3] != 'P') {
-                throw new IOException("This is not a BFF archive (missing the BFF signature). The game .iso cannot be imported directly; extract the .bff files from it first, then select one .bff file.");
+                throw new IOException("This is not a BFF archive (missing the BFF signature). Select the original game ISO with the ISO option, or scan the extracted game folder.");
             }
             output.write(signature);
             total = signature.length;
