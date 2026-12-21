@@ -109,6 +109,12 @@ The activation DLL has eight import descriptors: Kernel32 (including `CompareStr
 
 These findings narrow the supplied bundle's static dependency surface but do not establish which GDF language module or activation exports are reached in a normal game launch. They also do not resolve the full game installation's missing modules or the runtime-loaded module graph.
 
+### Configuration and profile-path string triage
+
+A read-only ASCII string scan of the supplied executable found game-data/configuration identifiers including `vehicles/damage.xml`, `Audio/GameAudioSettings.xml`, `Render/ViewSettings.xml`, `GraphicsConfig.xml`, `Properties/UnlockableItems.xml`, and multiple campaign/track/vehicle XML names. It also found profile/save-related tokens including `PROFILES\\`, `UserProfiles`, `NucleusAccount.xml`, `SaveGame`, and `Profiles/Liveries.xml`.
+
+These strings identify likely logical asset names and profile-related code paths, but they do not reveal a verified Windows base directory or the actual save-data location. The scan did not establish a concrete `AppData`, `Documents`, or `Saved Games` path. Runtime API arguments, registry values, and the exact game installation are still needed before recording a real filesystem mapping. Keep configuration asset paths separate from user profile/save paths.
+
 ## Seven BFF archives and XMem framing
 
 All seven archives passed v3 metadata bounds/name/payload validation. No payload overlaps were found. Every XMem entry passed framing checks; its declared block output total matched the BFF uncompressed size, and the complemented IEEE CRC32 of its stored bytes matched the BFF index CRC.
